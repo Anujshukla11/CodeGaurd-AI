@@ -1,6 +1,6 @@
 # Research Questions & Hypotheses
 
-> **Status:** Initial research framing established. Prior-art literature review (`RESEARCH_BACKGROUND.md`) and dataset inspection (`DATASETS.md`) are **PENDING** and must be completed before experimental protocols are locked.
+> **Status:** Initial research framing established. Literature review ([RESEARCH_BACKGROUND.md](RESEARCH_BACKGROUND.md)) and initial dataset inspection ([DATASETS.md](DATASETS.md)) are completed (`2026-12-18`). Experimental split protocols and exact feature baselines are next (`T-005`).
 
 ## Central Research Direction
 
@@ -46,3 +46,4 @@ Where:
 - [PROBLEM_STATEMENT.md](PROBLEM_STATEMENT.md)
 - [DECISION_LOG.md](DECISION_LOG.md)
 - [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md)
+
