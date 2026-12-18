@@ -30,5 +30,5 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["tests", "repository_analyzer", "ml", "backend"]
+testpaths = ["tests", "repository_analyzer/tests"]
 addopts = "-ra"

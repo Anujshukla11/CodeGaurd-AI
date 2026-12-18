@@ -1,0 +1,241 @@
+"""Java class-level dependency graph construction and impact-distance analysis."""
+
+from __future__ import annotations
+
+from collections import deque
+import logging
+
+import networkx as nx
+
+from repository_analyzer.models import JavaClass, JavaFileInfo
+
+logger = logging.getLogger(__name__)
+
+# Common Object / collection method names excluded from unlinked heuristic call matching
+# to prevent spurious edges across unrelated classes.
+_GENERIC_METHOD_NAMES = frozenset(
+    {
+        "toString",
+        "equals",
+        "hashCode",
+        "compareTo",
+        "clone",
+        "get",
+        "set",
+        "add",
+        "remove",
+        "size",
+        "isEmpty",
+        "clear",
+        "contains",
+        "iterator",
+        "close",
+        "run",
+        "init",
+        "main",
+    }
+)
+
+
+def _resolve_target_class(
+    symbol: str,
+    src_file: JavaFileInfo,
+    by_qualified: dict[str, JavaClass],
+    by_package: dict[str, list[JavaClass]],
+    by_simple: dict[str, list[JavaClass]],
+) -> list[str]:
+    """Resolve a simple or qualified Java type name to matching repository class names."""
+    clean = symbol.split("<", 1)[0].strip()
+    if not clean:
+        return []
+    if clean in by_qualified:
+        return [clean]
+
+    # 1. Explicit class imports
+    for imp in src_file.imports:
+        if imp.endswith("." + clean) and imp in by_qualified:
+            return [imp]
+
+    # 2. Same-package class
+    if src_file.package:
+        candidate = f"{src_file.package}.{clean}"
+        if candidate in by_qualified:
+            return [candidate]
+
+    # 3. Wildcard package imports
+    for imp in src_file.imports:
+        if imp.endswith(".*"):
+            pkg = imp[:-2]
+            for cls in by_package.get(pkg, ()):
+                if cls.name == clean or cls.name.endswith("." + clean):
+                    return [cls.qualified_name]
+
+    # 4. Unique simple-name fallback within repository
+    matches = by_simple.get(clean, [])
+    if len(matches) == 1:
+        return [matches[0].qualified_name]
+
+    return []
+
+
+def _add_typed_edge(
+    graph: nx.DiGraph,
+    src: str,
+    dst: str,
+    edge_type: str,
+    weight: float,
+) -> None:
+    """Add or enrich a directed dependency edge src -> dst."""
+    if src == dst:
+        return
+    if graph.has_edge(src, dst):
+        data = graph[src][dst]
+        types = set(data.get("edge_types", ()))
+        types.add(edge_type)
+        data["edge_types"] = tuple(sorted(types))
+        data["weight"] = max(float(data.get("weight", 0.0)), weight)
+    else:
+        graph.add_edge(src, dst, edge_types=(edge_type,), weight=weight)
+
+
+def build_dependency_graph(parsed_files: list[JavaFileInfo]) -> nx.DiGraph:
+    """Construct a directed class-dependency graph across parsed Java files.
+
+    An edge `A -> B` means class `A` depends on class `B` via imports, inheritance,
+    type instantiation, or static method call heuristics.
+    """
+    graph = nx.DiGraph()
+
+    by_qualified: dict[str, JavaClass] = {}
+    by_package: dict[str, list[JavaClass]] = {}
+    by_simple: dict[str, list[JavaClass]] = {}
+    method_to_classes: dict[str, list[JavaClass]] = {}
+    file_by_class: dict[str, JavaFileInfo] = {}
+
+    for f_info in parsed_files:
+        for cls in f_info.classes:
+            by_qualified[cls.qualified_name] = cls
+            file_by_class[cls.qualified_name] = f_info
+            by_package.setdefault(cls.package, []).append(cls)
+            simple = cls.name.split(".")[-1]
+            by_simple.setdefault(simple, []).append(cls)
+            for method in cls.methods:
+                method_to_classes.setdefault(method.name, []).append(cls)
+
+            graph.add_node(
+                cls.qualified_name,
+                file_path=f_info.file_path,
+                package=cls.package,
+                simple_name=cls.name,
+                kind=cls.kind,
+                is_test_class=cls.is_test_class,
+                methods_count=len(cls.methods),
+            )
+
+    for qname, cls in by_qualified.items():
+        f_info = file_by_class[qname]
+        imported_or_pkg_targets: set[str] = set()
+
+        # 1. Explicit and wildcard imports
+        for imp in f_info.imports:
+            if imp.endswith(".*"):
+                pkg = imp[:-2]
+                for target in by_package.get(pkg, ()):
+                    imported_or_pkg_targets.add(target.qualified_name)
+                    _add_typed_edge(graph, qname, target.qualified_name, "imports_pkg", 0.6)
+            elif imp in by_qualified:
+                imported_or_pkg_targets.add(imp)
+                _add_typed_edge(graph, qname, imp, "imports", 0.85)
+            else:
+                # Static method import (e.g. pkg.ClassName.helperMethod)
+                parent_cls = imp.rsplit(".", 1)[0] if "." in imp else ""
+                if parent_cls in by_qualified:
+                    imported_or_pkg_targets.add(parent_cls)
+                    _add_typed_edge(graph, qname, parent_cls, "imports_static", 0.85)
+
+        for peer in by_package.get(cls.package, ()):
+            if peer.qualified_name != qname:
+                imported_or_pkg_targets.add(peer.qualified_name)
+
+        # 2. Inheritance edges
+        if cls.superclass:
+            for target_qname in _resolve_target_class(
+                cls.superclass, f_info, by_qualified, by_package, by_simple
+            ):
+                imported_or_pkg_targets.add(target_qname)
+                _add_typed_edge(graph, qname, target_qname, "extends", 1.0)
+
+        for iface in cls.interfaces:
+            for target_qname in _resolve_target_class(
+                iface, f_info, by_qualified, by_package, by_simple
+            ):
+                imported_or_pkg_targets.add(target_qname)
+                _add_typed_edge(graph, qname, target_qname, "implements", 0.95)
+
+        # 3. Instantiation & heuristic call edges
+        for method in cls.methods:
+            for tname in method.referenced_types:
+                for target_qname in _resolve_target_class(
+                    tname, f_info, by_qualified, by_package, by_simple
+                ):
+                    imported_or_pkg_targets.add(target_qname)
+                    _add_typed_edge(graph, qname, target_qname, "instantiates", 0.9)
+
+            for call in method.calls:
+                if "." in call:
+                    recv, mname = call.split(".", 1)
+                    for target_qname in _resolve_target_class(
+                        recv, f_info, by_qualified, by_package, by_simple
+                    ):
+                        _add_typed_edge(graph, qname, target_qname, "calls", 0.95)
+                else:
+                    mname = call
+                if mname in _GENERIC_METHOD_NAMES:
+                    continue
+                for candidate in method_to_classes.get(mname, ()):
+                    if candidate.qualified_name in imported_or_pkg_targets:
+                        _add_typed_edge(graph, qname, candidate.qualified_name, "calls", 0.9)
+
+    return graph
+
+
+def compute_impact_distances(
+    graph: nx.DiGraph,
+    changed_classes: set[str] | list[str],
+    max_hops: int = 4,
+) -> dict[str, int]:
+    """Compute shortest reverse-dependency hop distance from changed_classes to impacted nodes.
+
+    Distance 0 denotes a changed class itself; distance 1 denotes a class that
+    directly depends on a changed class, etc.
+    """
+    distances: dict[str, int] = {}
+    queue: deque[tuple[str, int]] = deque()
+
+    for cls_name in changed_classes:
+        if cls_name in graph and cls_name not in distances:
+            distances[cls_name] = 0
+            queue.append((cls_name, 0))
+
+    while queue:
+        current, dist = queue.popleft()
+        if dist >= max_hops:
+            continue
+        # Reverse edges: find nodes `dependent` that depend on `current`
+        for dependent in graph.predecessors(current):
+            if dependent not in distances:
+                distances[dependent] = dist + 1
+                queue.append((dependent, dist + 1))
+
+    return distances
+
+
+def graph_stats(graph: nx.DiGraph) -> dict[str, int]:
+    """Return summary metrics describing a built dependency graph."""
+    test_nodes = sum(1 for _, data in graph.nodes(data=True) if data.get("is_test_class"))
+    return {
+        "num_nodes": graph.number_of_nodes(),
+        "num_edges": graph.number_of_edges(),
+        "num_test_classes": test_nodes,
+        "num_prod_classes": graph.number_of_nodes() - test_nodes,
+    }

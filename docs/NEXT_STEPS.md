@@ -1,16 +1,13 @@
 # Next Steps
 
-## Immediate Parallel Fast-Path Plan (Entering Milestone M2)
+## Immediate Parallel Plan (`T-008`)
 
-Milestone **M1** is complete. To move ahead fastest without waiting on slow Java compilations:
-
-1. **Local Engineering (`T-007` — Ready Now):** Implement `repository_analyzer/` (`git_diff.py`, `ast_parser.py`, `dependency_graph.py`, `test_mapper.py` + unit tests) using `GitPython`, `tree-sitter-java`, and `NetworkX`.
-2. **Local ML Baseline (`T-008a` — Ready Now, No Colab Needed):** Download FlakeFlagger's `9.91 MB` summary CSVs into `%LOCALAPPDATA%\codeguard-ai\data\` and run the first leak-free `GroupKFold` reliability baseline (`EXP-Q`).
-3. **Google Colab Extraction (`T-008b` — User Runs in Browser):** Upload [defects4j_pilot_colab.ipynb](../benchmark/colab/defects4j_pilot_colab.ipynb) to Google Colab, mount Google Drive, and export the Defects4J `v3.0.1` metadata CSVs + pilot `Lang` Parquet table to `MyDrive/codeguard_data/defects4j/`.
-
-### Prerequisites
-- All M1 tasks (`T-001`–`T-006`) completed.
+1. **Local Fast Track (`T-008a` — Can Run Right Now):**
+   - Download FlakeFlagger's 3 summary CSVs (`Project_Info.csv`, `test_results.csv`, `test_features.csv` — `9.91 MB` total) into `%LOCALAPPDATA%\codeguard-ai\data\flakeflagger\`.
+   - Build `benchmark/flakeflagger/` loader + `ml/test_reliability/` baseline (`LogisticRegression` + `RandomForest` with strict `GroupKFold` by `project` and calibration evaluation) and log `EXP-Q-001` in `EXPERIMENT_LOG.md`.
+2. **Colab Sync (`T-008b` — When Your Colab Notebook Finishes):**
+   - Download `metadata/*.csv` and `pilot_summary.parquet` from Google Drive (`MyDrive/codeguard_data/defects4j/`) into `%LOCALAPPDATA%\codeguard-ai\data\defects4j\`.
+   - Inspect schemas and build `benchmark/defects4j/` + initial Change-Risk (`EXP-R`) and Test-Prioritisation (`EXP-P`) baselines.
 
 ### Verification Requirements
-- All `repository_analyzer/` modules require unit tests passing via external `.venv` `pytest`.
-- FlakeFlagger baseline must verify strict `project` group isolation (`GroupKFold`) and log raw metrics in `EXPERIMENT_LOG.md`.
+- All `ml/` and `benchmark/` code requires unit tests verifying zero group/temporal leakage before marking `T-008` complete.

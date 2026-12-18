@@ -1,12 +1,12 @@
 # Testing Strategy & Verification Log
 
-> **Status:** Initial environment smoke test suite active (`tests/test_environment_smoke.py`). Feature module test suites will be added as each module is built.
+> **Status:** Environment smoke tests and `repository_analyzer/` unit/integration test suite active.
 
 ## Testing Layers
 
-1. **Smoke & Environment Tests:** `tests/test_environment_smoke.py` verifies M1–M2 package imports and `tree-sitter-java` parsing API compatibility.
-2. **Unit Tests (Upcoming):** Per-module tests (`repository_analyzer/tests/`, `ml/`, `backend/tests/`).
-3. **Integration & E2E Tests (Upcoming):** Cross-module tests in `tests/`.
+1. **Smoke & Environment Tests (`tests/`):** Verifies M1–M2 package imports and `tree-sitter-java` parsing baseline.
+2. **Repository Analyzer Unit & Git Integration Tests (`repository_analyzer/tests/`):** Verifies unified diff parsing, root/ref commits, leak-safe history timestamps, `tree-sitter-java` AST/complexity/JUnit 3/4/5 detection, hunk-to-method mapping (modify/add/delete), `NetworkX` dependency graphs, Surefire & JaCoCo XML parsers, and end-to-end multi-commit analysis.
+3. **ML, Backend & E2E Tests (Upcoming):** Added alongside each module (`T-008`+).
 
 ## Verified Test Command
 
@@ -18,5 +18,5 @@
 
 - **Date:** 2026-12-18
 - **Environment:** `C:\Users\Jayendra\AppData\Local\codeguard-ai\venv` (Python `3.10.5`, `pytest 9.2.0`)
-- **Result:** **`2 passed in 2.79s`** (`test_core_packages_importable`, `test_tree_sitter_java_parses_sample_class`)
-- **Scope:** Dependency imports and `tree-sitter-java` baseline parse check only (no domain modules implemented yet).
+- **Result:** **`13 passed in 4.89s`** (2 smoke tests + 11 `repository_analyzer` tests, 0 warnings, 0 skipped)
+- **Scope:** Full `repository_analyzer/` static, AST, Git, Surefire/JaCoCo XML, and end-to-end test-mapping pipeline on synthetic/temp Git repositories. Real-world Defects4J project validation pending Colab extraction (`T-008`).

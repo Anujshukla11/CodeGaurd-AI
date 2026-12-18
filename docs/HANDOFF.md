@@ -2,40 +2,29 @@
 
 ## 1. Project Objective & Current Phase
 - **Objective:** Build and evaluate **CodeGuard AI**, a calibrated reliability-aware regression testing platform for Java repositories under constrained CI budgets.
-- **Current Phase:** Milestone **M1 COMPLETED** $\rightarrow$ entering **M2 (Weeks 3–4: Repository Analysis & Baselines)**.
+- **Current Phase:** Milestone **M2 IN PROGRESS** (`T-007` completed; `T-008` in progress).
 
 ## 2. Completed Work
-- `T-001`–`T-006` completed: repo scaffold, MIT `LICENSE`, `D-000`–`D-004`, [RESEARCH_BACKGROUND.md](RESEARCH_BACKGROUND.md), [DATASETS.md](DATASETS.md), [EXPERIMENTS.md](EXPERIMENTS.md), pinned M1–M2 dependencies, external `.venv` (`%LOCALAPPDATA%\codeguard-ai\venv`), smoke tests (`2 passed`), and Google Colab pilot extractor (`benchmark/colab/`).
+- **M1 (`T-001`–`T-006`):** Scaffold, MIT `LICENSE`, `D-000`–`D-004`, literature review, dataset inspection, `EXPERIMENTS.md`, external `.venv`, Colab notebook.
+- **M2 (`T-007`):** Full `repository_analyzer/` package (`models.py`, `git_diff.py`, `ast_parser.py`, `dependency_graph.py`, `test_mapper.py`) and 11 unit/integration tests.
 
 ## 3. Current Task & Exact Status
-- **Ready to Start (M2):**
-  - `T-007`: Implement `repository_analyzer/` (`git_diff.py`, `ast_parser.py`, `dependency_graph.py`, `test_mapper.py`, plus `tests/`).
-  - `T-008`: Download FlakeFlagger summary CSVs (`9.91 MB`) to `%LOCALAPPDATA%\codeguard-ai\data\flakeflagger` for local `EXP-Q` baseline, while user runs `benchmark/colab/defects4j_pilot_colab.ipynb` in Colab.
-- **Implementation Status:** Environment smoke tests exist; application modules (`repository_analyzer/`, `ml/`, `backend/`, `frontend/`) have not started yet.
+- **Active (`T-008`):**
+  - `T-008a` (Local, ready now): Download FlakeFlagger summary CSVs (`9.91 MB`) into `%LOCALAPPDATA%\codeguard-ai\data\flakeflagger` and implement + log the `EXP-Q` reliability baseline (`GroupKFold` by `project`).
+  - `T-008b` (Colab, running with user): `benchmark/colab/defects4j_pilot_colab.ipynb` exporting Defects4J metadata CSVs + `pilot_summary.parquet` to `MyDrive/codeguard_data/defects4j/`.
 
 ## 4. Important Files & Locations
-- Repo root: `C:\Users\Jayendra\OneDrive\Desktop\CodeGaurd_AI\codeguard-ai`
+- Analyzer package: `repository_analyzer/` (`models.py`, `git_diff.py`, `ast_parser.py`, `dependency_graph.py`, `test_mapper.py`, `tests/`)
 - External venv: `C:\Users\Jayendra\AppData\Local\codeguard-ai\venv`
 - External data dir: `C:\Users\Jayendra\AppData\Local\codeguard-ai\data`
-- Key docs: [EXPERIMENTS.md](EXPERIMENTS.md), [DATASETS.md](DATASETS.md), [SETUP_GUIDE.md](SETUP_GUIDE.md), [TASKS.md](TASKS.md)
-- Colab bridge: [defects4j_pilot_colab.ipynb](../benchmark/colab/defects4j_pilot_colab.ipynb)
 
-## 5. Relevant Architectural Decisions
-- **D-001:** Hybrid Local Windows + Google Colab (Defects4J v3.0.1 runs in Colab, exports compact CSV/Parquet via Google Drive).
-- **D-002:** Two-tier `tree-sitter-java` static core + optional JaCoCo/Surefire XML ingestion.
-- **D-003:** Decoupled evaluation + labeled `[SIMULATED JOINT]` benchmark.
-- **D-004:** Repo in OneDrive, `.venv` and `DATA_DIR` outside OneDrive, MIT License.
+## 5. Verification & Test Results
+- `& "$env:LOCALAPPDATA\codeguard-ai\venv\Scripts\python.exe" -m pytest -v` $\rightarrow$ **`13 passed in 4.89s`** (0 warnings, 0 skipped).
 
-## 6. Commands Executed & Test Results
-- `uv venv` + `uv pip install` for 28 M1–M2 packages (`5.20 GB` remaining free on `C:`).
-- `& "$env:LOCALAPPDATA\codeguard-ai\venv\Scripts\python.exe" -m pytest -v` $\rightarrow$ `2 passed in 2.79s`.
-- Verified `d4j-query`, `Query.pm`, and `Constants.pm` in `rjust/defects4j v3.0.1`.
+## 6. Constraints (Do Not Change Without Approval)
+- Keep `.venv` and `DATA_DIR` outside OneDrive (`5.20 GB` free on `C:`); never download FlakeFlagger `.tgz` logs (`32.86 GB`).
+- Never mix `EXP-Q`/`EXP-R`/`EXP-P-REAL` with `[SIMULATED JOINT]` runs (`D-003`).
+- Commit only at meaningful progress milestones.
 
-## 7. Known Issues & Constraints
-- `5.20 GB` free on `C:`: never download FlakeFlagger `.tgz` files or create `.venv` inside OneDrive.
-- `benchmark/colab/defects4j_pilot_colab.ipynb` has been JSON- and field-verified, but **not yet executed live in Google Colab**.
-
-## 8. Recommended Next Action
-Begin **M2** in parallel across the fast path:
-1. Design and implement `repository_analyzer/` (`T-007`) locally in Python (`git_diff.py` $\rightarrow$ `ast_parser.py` $\rightarrow$ `dependency_graph.py` $\rightarrow$ `test_mapper.py` + unit tests).
-2. Run `benchmark/colab/defects4j_pilot_colab.ipynb` in Google Colab in parallel while we also build the local FlakeFlagger `EXP-Q` baseline (`T-008`).
+## 7. Recommended Next Action
+Execute `T-008a` locally (FlakeFlagger `9.91 MB` ingestion + calibrated `GroupKFold` `EXP-Q` baseline) while the user finishes running `defects4j_pilot_colab.ipynb`, then integrate the Colab Defects4J exports once ready (`T-008b`).
