@@ -7,9 +7,27 @@ name = "codeguard-ai"
 version = "0.1.0"
 description = "Reliability-Aware Regression Testing Platform"
 readme = "README.md"
+license = "MIT"
 requires-python = ">=3.10"
-# Dependencies will be added once architecture and parser/ML choices are approved in docs/DECISION_LOG.md.
-dependencies = []
+# M1-M2 lean core dependencies (verified 2026-12-18).
+# Backend (FastAPI), LightGBM/SHAP, and frontend deps will be added at their respective milestones.
+dependencies = [
+    "gitpython==3.2.1",
+    "networkx==3.4.2",
+    "numpy==2.2.6",
+    "pandas==2.3.3",
+    "pyarrow==25.0.1",
+    "pyyaml==6.0.5",
+    "scikit-learn==1.7.2",
+    "scipy==1.15.3",
+    "tree-sitter==0.26.1",
+    "tree-sitter-java==0.23.5",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.2.0",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "repository_analyzer", "ml", "backend"]
