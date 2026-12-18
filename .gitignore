@@ -1,0 +1,99 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# Testing & linters
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+coverage.xml
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.secret
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Java / JVM / Maven / Gradle artifacts
+*.class
+*.jar
+*.war
+*.ear
+target/
+.gradle/
+build/
+jacoco*.exec
+
+# Frontend (Node / React / Vite)
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+npm-debug.log*
+
+# Datasets, raw benchmarks & local checkouts
+data/raw/
+data/interim/
+data/processed/
+benchmark/raw/
+benchmark/repos/
+benchmark/cache/
+*.tar.gz
+*.tar.bz2
+*.zip
+
+# Experiment & model binary artifacts
+mlruns/
+artifacts/
+*.pkl
+*.joblib
+*.onnx
+*.pt
+*.pth
+
+# Logs & temp files
+*.log
+logs/
+tmp/
+temp/
+
+# IDEs & OS
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+desktop.ini

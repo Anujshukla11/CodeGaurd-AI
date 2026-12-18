@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "codeguard-ai"
+version = "0.1.0"
+description = "Reliability-Aware Regression Testing Platform"
+readme = "README.md"
+requires-python = ">=3.10"
+# Dependencies will be added once architecture and parser/ML choices are approved in docs/DECISION_LOG.md.
+dependencies = []
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "repository_analyzer", "ml", "backend"]
+addopts = "-ra"

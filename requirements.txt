@@ -1,0 +1,3 @@
+# CodeGuard AI Python dependencies
+# Status: PENDING tech-stack and parser/ML library approvals (see docs/DECISION_LOG.md).
+# Do not install unverified dependencies prematurely.

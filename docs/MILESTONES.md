@@ -1,0 +1,11 @@
+# Milestone Tracker (12-Week Plan)
+
+| Milestone | Target Weeks | Objective | Key Deliverables | Acceptance Criteria | Dependencies | Status | Deviations |
+|---|---|---|---|---|---|---|---|
+| **M1: Research & Foundation** | Weeks 1–2 | Establish repo, literature review, dataset inspection, research protocol, environment | Repo scaffold, `RESEARCH_BACKGROUND.md`, `DATASETS.md`, `D-001`–`D-003` approved | Scaffold committed; primary literature & all 4 datasets verified | None | **IN PROGRESS** (Scaffold done; research/decisions open) | None |
+| **M2: Repository Analysis & Baselines** | Weeks 3–4 | Build Java repo analyzer and simple baselines | `repository_analyzer/`, baseline risk & prioritisation runs, tests | Diff-to-method + test mapping passes unit tests; baselines logged | M1 (`D-002`, `D-003`) | NOT STARTED | None |
+| **M3: Core ML Models & Calibration** | Weeks 5–6 | Train & calibrate change-risk and test-reliability models | `change_risk/`, `test_reliability/`, `ML_METHODOLOGY.md`, `DATA_DICTIONARY.md` | Leakage-free splits; calibrated probabilities & PR-AUC/Brier logged | M2 | NOT STARTED | None |
+| **M4: Reliability-Aware Prioritisation & Prototype** | Weeks 7–8 | Evaluate joint ranking, baselines, ablations, and budget curves; reach end-to-end ML prototype | `test_ranking/`, `EXPERIMENTS.md`, `EVALUATION_RESULTS.md`, E2E prototype | Budget evaluations (10%, 25%, 50%) & ablation tables verified | M3 | NOT STARTED | None |
+| **M5: Product Development** | Weeks 9–10 | Build FastAPI backend, React UI, failure analysis, explainability | `backend/`, `frontend/`, `failure_analysis/`, `explainability/`, tests | API/UI integration tests pass; evidence-backed outputs displayed | M4 | NOT STARTED | None |
+| **M6: CI Integration & Validation** | Week 11 | Implement GitHub Action, local non-PR demo, and real-repo validation | `github_action/`, `REPRODUCIBILITY.md`, validation run | Local demo & CI workflow pass on selected Java repository | M5 | NOT STARTED | None |
+| **M7: Finalisation & Delivery** | Week 12 | Final evaluation, report, architecture diagram, demo, code review | Final report, README, architecture diagram, release notes | All tests pass; docs match verified code/results | M6 | NOT STARTED | None |
