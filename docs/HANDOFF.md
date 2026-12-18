@@ -2,41 +2,46 @@
 
 ## 1. Project Objective & Current Phase
 - **Objective:** Build and evaluate **CodeGuard AI**, a calibrated reliability-aware regression testing platform for Java repositories under constrained CI budgets.
-- **Current Phase:** Weeks 1–2 (Research & Foundation), Task `T-002` (Architecture & Environment Decisions).
+- **Current Phase:** Weeks 1–2 (Research & Foundation), completing Milestone M1 (`T-005` Research/Experiment Protocol and `T-006` Dev Environment Setup).
 
 ## 2. Completed Work
-- Inspected local Windows environment and workspace directory (`C:\Users\Jayendra\OneDrive\Desktop\CodeGaurd_AI`).
-- Created `codeguard-ai/` and initialized Git on `main`.
-- Created `.gitignore`, `.env.example`, `pyproject.toml`, `requirements.txt`, `README.md`, 10 component `README.md` boundaries, and 29 structured documents under `docs/`.
+- Initialized `codeguard-ai/` Git repository on `main` (`8d914ec`).
+- Added MIT `LICENSE` and logged approved decisions `D-000`–`D-004` in [DECISION_LOG.md](DECISION_LOG.md).
+- Completed literature & prior-art review (`T-003`) in [RESEARCH_BACKGROUND.md](RESEARCH_BACKGROUND.md).
+- Completed candidate dataset inspection (`T-004`) in [DATASETS.md](DATASETS.md).
 
 ## 3. Current Task & Exact Status
-- **Active Task:** `T-002` — Awaiting project owner review and approval on three foundational decisions (`D-001`, `D-002`, `D-003`).
-- **Implementation Status:** Zero production code or ML experiments implemented (intentional per Step 7).
+- **Just Completed:** `T-002`, `T-003`, `T-004`.
+- **Next Up:** `T-005` (author `docs/EXPERIMENTS.md` defining temporal/project-held-out splits, leakage guards, baselines, metrics, and semi-synthetic reliability-injection protocol) and `T-006` (create local Python `.venv` outside OneDrive + verify packages + draft Google Colab Defects4J extraction setup).
+- **Implementation Status:** Zero code modules implemented yet.
 
 ## 4. Important Files & Locations
 - Project root: `C:\Users\Jayendra\OneDrive\Desktop\CodeGaurd_AI\codeguard-ai`
-- Status & Tasks: [PROJECT_STATUS.md](PROJECT_STATUS.md), [TASKS.md](TASKS.md), [NEXT_STEPS.md](NEXT_STEPS.md)
-- Decisions & Blockers: [DECISION_LOG.md](DECISION_LOG.md), [BLOCKERS.md](BLOCKERS.md), [RISKS.md](RISKS.md)
+- Research & Datasets: [RESEARCH_BACKGROUND.md](RESEARCH_BACKGROUND.md), [DATASETS.md](DATASETS.md), [RESEARCH_QUESTIONS.md](RESEARCH_QUESTIONS.md)
+- Governance & Status: [PROJECT_STATUS.md](PROJECT_STATUS.md), [TASKS.md](TASKS.md), [DECISION_LOG.md](DECISION_LOG.md), [RISKS.md](RISKS.md), [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md)
 
 ## 5. Relevant Architectural Decisions
-- **D-000 (Approved):** Clean top-level module boundaries via `README.md` without empty implementation stubs; deferred creation of 5 evidence-dependent research docs (`RESEARCH_BACKGROUND.md`, `DATASETS.md`, `ML_METHODOLOGY.md`, `EXPERIMENTS.md`, `EVALUATION_RESULTS.md`) until investigation begins.
-- **D-001, D-002, D-003 (Open):** Compute environment, Java parser strategy, and cross-dataset evaluation protocol.
+- **D-001:** Hybrid Local Windows + Google Colab (Defects4J v3.0.1 extraction runs on Colab; compact tables come back locally).
+- **D-002:** Two-tier `tree-sitter-java` static core + optional JaCoCo/Surefire XML ingestion.
+- **D-003:** Decoupled component evaluation + explicitly labeled semi-synthetic joint prioritization simulation.
+- **D-004:** Keep repo in OneDrive folder; place Python `.venv` and `DATA_DIR` outside OneDrive; MIT License.
 
 ## 6. Commands Executed
-- Inspected filesystem, Git config, Python `3.10.5`, JDK `25.0.2`, Node `v22.17.0`, WSL (no distros), disk capacity (`5.59 GB` free on `C:`).
-- `git init` in `codeguard-ai/` and initial commit verification.
+- Verified live dataset metadata from Zenodo (`4450723`), GitHub (`rjust/defects4j`, `TestingResearchIllinois/idoft`, `AlshammariA/FlakeFlagger`, `BugSwarm/bugswarm`), and `api.bugswarm.org`.
+- Verified Git history and clean working tree.
 
 ## 7. Test Results
-- No tests executed yet (no code modules exist).
+- No unit/integration tests run yet (no functional code modules created yet).
 
 ## 8. Known Issues & Blockers
-- **BLK-001:** Pending approval on `D-001`–`D-003`.
-- **Environment warnings:** `5.59 GB` free disk space on `C:`, workspace inside OneDrive, no JDK 8/11, Maven, Gradle, Docker, SVN, or WSL distro.
+- **Active Blockers:** None (`BLK-001` resolved).
+- **Operational Constraints:** `5.59 GB` free on `C:`, OneDrive workspace path, BugSwarm deferred due to Docker + `api.bugswarm.org` connection refusal.
 
 ## 9. Constraints (Do Not Change Without Approval)
-- Do not install heavy packages, download raw datasets onto `C:`, or start implementing `repository_analyzer/` / `ml/` until `D-001`, `D-002`, and `D-003` are decided.
-- Do not merge Defects4J, FlakeFlagger, IDoFT, and BugSwarm labels without an approved protocol.
-- Do not create a remote GitHub repo or push without explicit user approval.
+- Do not download FlakeFlagger's `32.86 GB` `.tgz` logs onto `C:`—only fetch the 3 summary CSVs (`9.91 MB`) into a non-OneDrive `DATA_DIR`.
+- Do not create `.venv/` inside the OneDrive project directory.
+- Do not merge Defects4J, FlakeFlagger, and IDoFT labels as joint real observations.
+- Do not create remote GitHub repos or push without explicit approval.
 
 ## 10. Recommended Next Action
-Discuss and lock Decisions `D-001`, `D-002`, and `D-003` with the user, update `DECISION_LOG.md`, and then start `T-003` (Literature Review) and `T-004` (Dataset Inspection).
+Run `T-005` (write `docs/EXPERIMENTS.md` locking temporal/project-held-out validation splits, baseline formulas, metrics, and controlled flakiness-injection parameters) and `T-006` (set up external Python virtual environment + pin core dependencies + verify `pytest`), with project owner review of the experimental plan before coding `repository_analyzer/`.
