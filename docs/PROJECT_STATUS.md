@@ -2,22 +2,16 @@
 
 - **Last Updated:** 2026-12-18
 - **Project Objective:** Build **CodeGuard AI**, a calibrated reliability-aware regression testing platform and research study evaluating joint risk-, relevance-, reliability-, and cost-aware test prioritisation under constrained CI budgets.
-- **Current Phase:** Weeks 1–2 — Research & Foundation
-- **Current Milestone:** M1 (Weeks 1–2: Literature review, dataset inspection, architecture & environment decisions, research protocol, repository setup)
-- **Overall Completion Estimate:** M1 in progress (`T-001`–`T-004` completed; `T-005` protocol design and `T-006` dev environment remaining). Zero production code or ML models implemented yet.
+- **Current Phase:** Weeks 1–2 — Research & Foundation (Milestone **M1 COMPLETED**) $\rightarrow$ transitioning to **M2 (Weeks 3–4: Repository Analysis & Baselines)**.
+- **Current Milestone:** **M1 COMPLETED** (`T-001`–`T-006` completed & verified). Next up: **M2** (`T-007`: `repository_analyzer/`, `T-008`: FlakeFlagger reliability baseline + Colab Defects4J pilot extraction).
+- **Overall Completion Estimate:** 1 of 7 milestones completed (M1 Foundation complete; zero application modules implemented yet).
 
 ## Component Status Summary
 
-- **Completed:** Project scaffold, Git repo, MIT `LICENSE`, approved decisions `D-000`–`D-004`, initial literature & prior-art review ([RESEARCH_BACKGROUND.md](RESEARCH_BACKGROUND.md)), and candidate dataset inspection ([DATASETS.md](DATASETS.md)).
-- **Next In Progress:** Task `T-005` (leak-free temporal/project-held-out experimental protocol & `EXPERIMENTS.md`) and `T-006` (local Python venv outside OneDrive + Google Colab Defects4J template).
-- **Not Started:** All functional modules (`repository_analyzer/`, `ml/`, `benchmark/`, `backend/`, `frontend/`, `github_action/`).
-- **Active Blockers:** None (`BLK-001` resolved).
-
-## Important Approved Decisions
-
-- **D-001:** Hybrid Local Windows + Google Colab execution.
-- **D-002:** Two-Tier `tree-sitter-java` static core + optional `JaCoCo`/`Surefire` XML ingestion.
-- **D-003:** Decoupled component evaluation + explicitly labeled controlled semi-synthetic joint benchmark.
-- **D-004:** Keep repository in current folder (keeping `.venv` & `DATA_DIR` outside OneDrive) + MIT License.
+- **Completed (M1):** Repo scaffold, MIT `LICENSE`, approved decisions `D-000`–`D-004`, literature review ([RESEARCH_BACKGROUND.md](RESEARCH_BACKGROUND.md)), dataset inspection ([DATASETS.md](DATASETS.md)), experimental protocol ([EXPERIMENTS.md](EXPERIMENTS.md)), external Python `.venv` + pinned deps + smoke tests, and Google Colab Defects4J pilot extractor notebook.
+- **Next Up (M2):**
+  1. `T-007`: Implement `repository_analyzer/` (`git_diff.py`, `ast_parser.py`, `dependency_graph.py`, `test_mapper.py`) + unit tests locally in Python.
+  2. `T-008`: Download FlakeFlagger summary CSVs (`9.91 MB`) into external `DATA_DIR` for immediate local `Q(t)` baseline (`EXP-Q`), while running the Colab Defects4J pilot notebook (`benchmark/colab/defects4j_pilot_colab.ipynb`).
+- **Active Blockers:** None.
 
 See [DECISION_LOG.md](DECISION_LOG.md), [TASKS.md](TASKS.md), and [NEXT_STEPS.md](NEXT_STEPS.md).

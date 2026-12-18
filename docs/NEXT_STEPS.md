@@ -1,16 +1,16 @@
 # Next Steps
 
-## Immediate Priority Tasks
+## Immediate Parallel Fast-Path Plan (Entering Milestone M2)
 
-1. **`T-005`: Design & Lock Experimental Protocol (`docs/EXPERIMENTS.md`)**
-   - Define exact leakage-free split rules: **chronological/project-held-out** validation for Change-Risk $R(c)$, **project-held-out (`GroupKFold`)** across FlakeFlagger's 24 projects for Test-Reliability $Q(t)$, and real Defects4J + **explicitly labeled semi-synthetic flakiness-injection** evaluation for $P(t, c)$ across 10%, 25%, and 50% execution budgets.
-   - Specify exact baseline comparators (Random, Historical-Failure, Static-Impact, Coverage/Additional-Coverage, $P(t,c)$ heuristic, and learned ranker) and statistical significance tests.
-2. **`T-006`: Local External Python Environment & Colab Extraction Plan**
-   - Propose and install minimal verified dependencies (`gitpython`, `tree-sitter`, `tree-sitter-java`, `networkx`, `pandas`, `scikit-learn`, `pytest`, etc.) into a `.venv` placed **outside OneDrive** (respecting `5.59 GB` free space), and prepare the Google Colab Defects4J v3.0.1 extraction script.
+Milestone **M1** is complete. To move ahead fastest without waiting on slow Java compilations:
+
+1. **Local Engineering (`T-007` — Ready Now):** Implement `repository_analyzer/` (`git_diff.py`, `ast_parser.py`, `dependency_graph.py`, `test_mapper.py` + unit tests) using `GitPython`, `tree-sitter-java`, and `NetworkX`.
+2. **Local ML Baseline (`T-008a` — Ready Now, No Colab Needed):** Download FlakeFlagger's `9.91 MB` summary CSVs into `%LOCALAPPDATA%\codeguard-ai\data\` and run the first leak-free `GroupKFold` reliability baseline (`EXP-Q`).
+3. **Google Colab Extraction (`T-008b` — User Runs in Browser):** Upload [defects4j_pilot_colab.ipynb](../benchmark/colab/defects4j_pilot_colab.ipynb) to Google Colab, mount Google Drive, and export the Defects4J `v3.0.1` metadata CSVs + pilot `Lang` Parquet table to `MyDrive/codeguard_data/defects4j/`.
 
 ### Prerequisites
-- Completed (`T-001`–`T-004`).
+- All M1 tasks (`T-001`–`T-006`) completed.
 
 ### Verification Requirements
-- Ensure `EXPERIMENTS.md` has zero look-ahead leakage paths and separates real vs. semi-synthetic metrics explicitly.
-- Verify `pytest` runs cleanly in the external virtual environment and update `docs/SETUP_GUIDE.md`.
+- All `repository_analyzer/` modules require unit tests passing via external `.venv` `pytest`.
+- FlakeFlagger baseline must verify strict `project` group isolation (`GroupKFold`) and log raw metrics in `EXPERIMENT_LOG.md`.

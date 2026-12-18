@@ -6,13 +6,12 @@ All notable changes to architecture, APIs, models, dependencies, data processing
 
 ### Added
 - Initial `codeguard-ai` repository scaffold and Git initialization on `main` (`8d914ec`).
-- Root configuration templates (`.gitignore`, `.env.example`, `pyproject.toml`, `requirements.txt`, `README.md`).
-- Top-level module boundary `README.md` files (`repository_analyzer/`, `ml/`, `benchmark/`, `backend/`, `frontend/`, `github_action/`, `experiments/`, `scripts/`, `docker/`, `tests/`).
-- Initial research, architecture, and project-memory documentation suite in `docs/`.
-- Root `LICENSE` (MIT License).
-- Literature and prior-art review in `docs/RESEARCH_BACKGROUND.md` (`T-003`).
-- Verified dataset inspection and compatibility report in `docs/DATASETS.md` (`T-004`).
+- Root configuration templates, `LICENSE` (MIT), and core documentation suite.
+- Literature review (`docs/RESEARCH_BACKGROUND.md`) and dataset inspection (`docs/DATASETS.md`).
+- Experimental protocol (`docs/EXPERIMENTS.md`) covering temporal/project-held-out splits, budgets, ablations, and `[SIMULATED JOINT]` rules.
+- Google Colab Defects4J `v3.0.1` pilot notebook (`benchmark/colab/defects4j_pilot_colab.ipynb`) and bridge guide (`benchmark/colab/README.md`).
+- Environment smoke tests (`tests/test_environment_smoke.py`).
 
 ### Changed
-- Approved and logged `D-001` (Hybrid Local Windows + Google Colab), `D-002` (Two-tier `tree-sitter-java` + optional JaCoCo/Surefire XML), `D-003` (Decoupled evaluation + labeled semi-synthetic joint benchmark), and `D-004` (Workspace location + MIT License); resolved `BLK-001`.
-- Deferred BugSwarm for core experiments after verifying Docker requirements and API unreachability (`T-004`).
+- Approved and logged `D-001`–`D-004`; resolved `BLK-001`; deferred BugSwarm (`T-004`).
+- Pinned core M1–M2 Python dependencies in `pyproject.toml` and `requirements.txt`; verified external `.venv` setup (`SETUP_GUIDE.md`, `REPRODUCIBILITY.md`, `TESTING.md`).
