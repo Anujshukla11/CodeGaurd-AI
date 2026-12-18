@@ -2,7 +2,7 @@
 
 **Reliability-Aware Regression Testing Platform**
 
-> **Project Status:** Initialized (Weeks 1–2 Foundation). No analysis engine, ML models, backend APIs, or dashboard have been implemented yet.
+> **Project Status:** Weeks 1–2 Foundation (`T-001`–`T-004` completed). Literature review and dataset inspection are complete; architecture and research protocol decisions (`D-001`–`D-004`) are approved. Implementation of analysis and ML modules has not started yet.
 
 ## Overview
 
@@ -10,7 +10,7 @@ Software changes can introduce regressions, yet running an entire test suite on 
 
 CodeGuard AI is a 12-week software engineering and ML research project investigating **Calibrated Reliability-Aware Regression Test Prioritization Under Limited CI Budgets**. Given a code change or pull request (targeting Java projects first), the system aims to:
 
-1. Analyse changed files, classes, and methods from Git diffs.
+1. Analyse changed files, classes, and methods from Git diffs (`tree-sitter-java` + optional `JaCoCo`/`Surefire` XML).
 2. Map affected components, dependencies, and relevant tests.
 3. Estimate code-change defect risk $R(c)$ and test reliability $Q(t)$ with calibrated uncertainty.
 4. Prioritise tests under constrained CI execution budgets $D(t)$.
@@ -32,6 +32,7 @@ where $R(c)$ is estimated change risk, $I(t, c)$ is test-to-change relevance, $Q
 ```text
 codeguard-ai/
 ├── README.md
+├── LICENSE                # MIT License (original CodeGuard AI code)
 ├── .gitignore
 ├── .env.example
 ├── pyproject.toml
@@ -45,23 +46,21 @@ codeguard-ai/
 ├── github_action/         # GitHub Actions CI integration (PENDING)
 ├── experiments/           # Experiment configs, results, reports (PENDING)
 ├── scripts/               # Utility & reproducibility scripts (PENDING)
-├── docker/                # Container configs if needed (PENDING)
+├── docker/                # Container configs if justified later (PENDING)
 └── tests/                 # Cross-module integration & E2E tests (PENDING)
 ```
-
-> **Note:** Nested subpackages (`ml/change_risk/`, `backend/api/`, `benchmark/defects4j/`, etc.) and `LICENSE` will be created as corresponding modules begin and licensing is chosen.
 
 ## Documentation Map
 
 - **Project Status & Memory:** [PROJECT_STATUS.md](docs/PROJECT_STATUS.md), [TASKS.md](docs/TASKS.md), [MILESTONES.md](docs/MILESTONES.md), [PROGRESS_LOG.md](docs/PROGRESS_LOG.md), [HANDOFF.md](docs/HANDOFF.md), [NEXT_STEPS.md](docs/NEXT_STEPS.md)
-- **Research & Architecture:** [PROBLEM_STATEMENT.md](docs/PROBLEM_STATEMENT.md), [RESEARCH_QUESTIONS.md](docs/RESEARCH_QUESTIONS.md), [SYSTEM_ARCHITECTURE.md](docs/SYSTEM_ARCHITECTURE.md), [ROADMAP.md](docs/ROADMAP.md), [DECISION_LOG.md](docs/DECISION_LOG.md), [KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md)
+- **Research & Architecture:** [PROBLEM_STATEMENT.md](docs/PROBLEM_STATEMENT.md), [RESEARCH_BACKGROUND.md](docs/RESEARCH_BACKGROUND.md), [RESEARCH_QUESTIONS.md](docs/RESEARCH_QUESTIONS.md), [DATASETS.md](docs/DATASETS.md), [SYSTEM_ARCHITECTURE.md](docs/SYSTEM_ARCHITECTURE.md), [ROADMAP.md](docs/ROADMAP.md), [DECISION_LOG.md](docs/DECISION_LOG.md), [KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md)
 - **Engineering & Governance:** [MODULE_STATUS.md](docs/MODULE_STATUS.md), [SETUP_GUIDE.md](docs/SETUP_GUIDE.md), [CODE_CONVENTIONS.md](docs/CODE_CONVENTIONS.md), [TESTING.md](docs/TESTING.md), [RISKS.md](docs/RISKS.md), [BLOCKERS.md](docs/BLOCKERS.md), [SECURITY.md](docs/SECURITY.md)
-- **Deferred Research Docs** (to be created once literature review, dataset inspection, and experiment designs are completed): `docs/RESEARCH_BACKGROUND.md`, `docs/DATASETS.md`, `docs/ML_METHODOLOGY.md`, `docs/EXPERIMENTS.md`, `docs/EVALUATION_RESULTS.md`.
+- **Deferred Research Docs** (to be created during protocol design and ML experimentation): `docs/ML_METHODOLOGY.md`, `docs/EXPERIMENTS.md`, `docs/EVALUATION_RESULTS.md`.
 
 ## Setup
 
-Environment setup and prerequisite installation are pending initial architecture and compute-environment decisions. See [SETUP_GUIDE.md](docs/SETUP_GUIDE.md).
+See [SETUP_GUIDE.md](docs/SETUP_GUIDE.md) for verified host constraints and approved hybrid local Windows + Google Colab setup rules.
 
 ## License
 
-PENDING — open-source license selection to be confirmed by the project owner.
+Licensed under the [MIT License](LICENSE). Third-party benchmark datasets referenced in [DATASETS.md](docs/DATASETS.md) remain governed by their own upstream licenses and are excluded from this repository.

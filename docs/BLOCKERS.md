@@ -2,17 +2,14 @@
 
 ## Active Blockers
 
-### BLK-001: Unresolved Architecture & Compute Environment Decisions (`D-001`, `D-002`, `D-003`)
-- **What Is Blocked:** Development environment setup (`T-006`), dataset downloading/benchmark execution (`T-004`), and `repository_analyzer/` implementation (`T-007`).
-- **Why It Is Blocked:**
-  - Host disk has only `5.59 GB` free space, workspace is inside OneDrive, and JDK 8/11, Maven, Gradle, SVN, Docker, and a WSL distro are absent.
-  - Parser selection (`tree-sitter-java` vs. `JavaParser`) and cross-dataset experimental methodology require explicit owner approval before implementation starts.
-- **Needed to Resolve:** Project owner decision on `D-001`, `D-002`, and `D-003` (plus disk cleanup or external/cloud compute plan if local execution is chosen).
-- **Dependent Tasks:** `T-004`, `T-005`, `T-006`, `T-007`.
-- **User Input Required:** Yes.
+None currently blocking `T-003` (Literature Review) or `T-004` (Dataset Inspection).
+
+*(Note: Environmental constraints—`5.59 GB` free on `C:`, OneDrive workspace path, and lack of local Docker/JDK 8/11—remain tracked as mitigated operational risks in [RISKS.md](RISKS.md). BugSwarm's feasibility without Docker under Google Colab is evaluated in `T-004` / `DATASETS.md`.)*
 
 ---
 
 ## Resolved Blockers History
 
-None yet.
+### BLK-001: Unresolved Architecture & Compute Environment Decisions (`D-001`, `D-002`, `D-003`)
+- **Resolved Date:** 2026-12-18
+- **Resolution:** Project owner approved `D-001` (Hybrid Local Windows + Google Colab), `D-002` (Two-Tier `tree-sitter-java` + optional JaCoCo/Surefire XML), `D-003` (Decoupled evaluation + labeled semi-synthetic joint benchmark), and `D-004` (Keep repo path with external venv/data + MIT License). Recorded in [DECISION_LOG.md](DECISION_LOG.md).
