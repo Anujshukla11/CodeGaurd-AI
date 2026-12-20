@@ -276,3 +276,95 @@ def evaluate_cross_project_risk(
         test_probabilities=oof_probs,
         test_labels=y_arr,
     )
+
+
+def evaluate_per_project_chronological(
+    X: pd.DataFrame,
+    y: pd.Series | np.ndarray,
+    timestamps: pd.Series | np.ndarray,
+    groups: pd.Series | np.ndarray,
+    model_name: str = "logistic_regression",
+    train_fraction: float = 0.70,
+    calibration_method: str = "none",
+    class_weight: str | None = None,
+    random_state: int = 42,
+) -> dict[str, ChangeRiskResult]:
+    """Run strict chronological evaluation independently inside each project."""
+    grp_arr = np.asarray(groups, dtype=str)
+    y_arr = np.asarray(y, dtype=int)
+    ts_arr = np.asarray(timestamps, dtype=int)
+
+    results: dict[str, ChangeRiskResult] = {}
+    for pid in sorted(np.unique(grp_arr).tolist()):
+        mask = grp_arr == pid
+        if mask.sum() < 10:
+            continue
+        sub_X = X.iloc[mask].reset_index(drop=True)
+        sub_y = y_arr[mask]
+        sub_ts = ts_arr[mask]
+        if len(np.unique(sub_ts)) < 2:
+            continue
+        try:
+            res = evaluate_chronological_split(
+                X=sub_X,
+                y=sub_y,
+                timestamps=sub_ts,
+                model_name=model_name,
+                train_fraction=train_fraction,
+                calibration_method=calibration_method,
+                class_weight=class_weight,
+                random_state=random_state,
+            )
+            metrics_with_counts = dict(res.metrics)
+            metrics_with_counts["n_test_positives"] = float(res.test_labels.sum())
+            metrics_with_counts["low_power"] = 1.0 if int(res.test_labels.sum()) < 5 else 0.0
+            results[pid] = ChangeRiskResult(
+                model_name=res.model_name,
+                split_strategy="per_project_chronological",
+                calibration_method=res.calibration_method,
+                n_train=res.n_train,
+                n_test=res.n_test,
+                metrics=metrics_with_counts,
+                test_probabilities=res.test_probabilities,
+                test_labels=res.test_labels,
+            )
+        except ValueError:
+            continue
+    return results
+
+
+def bootstrap_pr_auc_delta_ci(
+    y_true: np.ndarray,
+    probs_model: np.ndarray,
+    probs_baseline: np.ndarray,
+    n_boot: int = 1000,
+    seed: int = 42,
+) -> dict[str, float]:
+    """Paired bootstrap 95% CI for `PR-AUC(model) - PR-AUC(baseline)`."""
+    from sklearn.metrics import average_precision_score
+
+    y_t = np.asarray(y_true, dtype=int)
+    p_m = np.asarray(probs_model, dtype=float)
+    p_b = np.asarray(probs_baseline, dtype=float)
+    if len(np.unique(y_t)) < 2:
+        return {"delta": float("nan"), "ci_low": float("nan"), "ci_high": float("nan"), "n_valid_boot": 0.0}
+
+    obs_delta = float(average_precision_score(y_t, p_m) - average_precision_score(y_t, p_b))
+    rng = np.random.default_rng(seed)
+    n = len(y_t)
+    deltas: list[float] = []
+    for _ in range(n_boot):
+        idx = rng.integers(0, n, size=n)
+        yb = y_t[idx]
+        if len(np.unique(yb)) < 2:
+            continue
+        deltas.append(float(average_precision_score(yb, p_m[idx]) - average_precision_score(yb, p_b[idx])))
+    if not deltas:
+        return {"delta": obs_delta, "ci_low": float("nan"), "ci_high": float("nan"), "n_valid_boot": 0.0}
+    lo, hi = np.quantile(deltas, [0.025, 0.975])
+    return {
+        "delta": obs_delta,
+        "ci_low": float(lo),
+        "ci_high": float(hi),
+        "n_valid_boot": float(len(deltas)),
+    }

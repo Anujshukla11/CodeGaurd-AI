@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 from pathlib import Path
 import re
 import subprocess
@@ -20,13 +21,103 @@ logger = logging.getLogger(__name__)
 
 _HUNK_HDR_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 _DIFF_HDR_RE = re.compile(r"^diff --git a/(.+?) b/(.+)$")
+_PORCELAIN_SHA_RE = re.compile(r"^([0-9a-f]{40})\s+\d+\s+\d+")
+_TRIVIAL_PUNCT_RE = re.compile(r"^[{}\[\]();,\s]+$")
 
 
-def extract_blame_target_lines(patch_text: str) -> dict[str, list[tuple[int, int]]]:
-    """Extract exact pre-fix line spans to blame (excluding untouched -U3 context lines).
+def is_meaningful_code_line(line: str) -> bool:
+    """Return False for blank, comment, Javadoc, import/package, or brace-only lines."""
+    stripped = line.strip()
+    if not stripped:
+        return False
+    if stripped.startswith(("//", "/*", "*", "*/", "package ", "import ")):
+        return False
+    if _TRIVIAL_PUNCT_RE.match(stripped):
+        return False
+    return True
 
-    - For deleted/modified (`-`) lines, blames exact deleted line numbers.
-    - For pure insertions (`+` without `-`), blames the single adjacent pre-fix line.
+
+def _is_test_java_path(path: str) -> bool:
+    norm = path.replace("\\", "/")
+    return norm.endswith(".java") and (
+        "/src/test/" in f"/{norm}"
+        or norm.endswith(("Test.java", "Tests.java", "TestCase.java", "IT.java"))
+    )
+
+
+def parse_numstat_output(numstat_text: str) -> dict[str, object]:
+    """Parse untruncated `git diff --numstat` output into exact commit diffusion features."""
+    lines_added = 0
+    lines_deleted = 0
+    num_java = 0
+    num_prod_java = 0
+    num_test_java = 0
+    num_files = 0
+    per_file_churn: list[int] = []
+    touched_files: list[str] = []
+
+    for raw in (numstat_text or "").splitlines():
+        parts = raw.split("\t", 2)
+        if len(parts) != 3:
+            continue
+        add_s, del_s, fpath = parts
+        norm_path = fpath.strip().replace("\\", "/")
+        num_files += 1
+        touched_files.append(norm_path)
+        if norm_path.endswith(".java"):
+            num_java += 1
+            if _is_test_java_path(norm_path):
+                num_test_java += 1
+            else:
+                num_prod_java += 1
+        if add_s == "-" or del_s == "-":
+            # Binary file entry
+            continue
+        adds = int(add_s)
+        dels = int(del_s)
+        lines_added += adds
+        lines_deleted += dels
+        churn = adds + dels
+        if churn > 0:
+            per_file_churn.append(churn)
+
+    total_churn = lines_added + lines_deleted
+    max_file_churn = max(per_file_churn) if per_file_churn else 0
+    entropy = 0.0
+    if total_churn > 0 and len(per_file_churn) > 1:
+        for fc in per_file_churn:
+            p = fc / total_churn
+            if p > 0.0:
+                entropy -= p * math.log2(p)
+
+    return {
+        "lines_added": float(lines_added),
+        "lines_deleted": float(lines_deleted),
+        "total_churn": float(total_churn),
+        "num_files_changed": float(num_files),
+        "num_java_files_changed": float(num_java),
+        "num_prod_java_files_changed": float(num_prod_java),
+        "num_test_files_changed": float(num_test_java),
+        "max_file_churn": float(max_file_churn),
+        "change_entropy": float(entropy),
+        "add_delete_ratio": float(lines_added / max(lines_deleted, 1)),
+        "touched_files": tuple(touched_files),
+    }
+
+
+def extract_blame_target_lines(
+    patch_text: str,
+    filter_non_code: bool = True,
+    include_pure_insertions: bool = False,
+) -> dict[str, list[tuple[int, int]]]:
+    """Extract pre-fix line spans to blame (excluding untouched -U3 context lines).
+
+    Args:
+        patch_text: Unified diff text for a bug-fixing commit.
+        filter_non_code: When True (v2 default), skips blank, comment, Javadoc, import/package,
+            and brace-only deleted lines to reduce formatting/documentation blame noise.
+        include_pure_insertions: When False (v2 default), skips pure-insertion anchor lines
+            (`+` without `-`) because the neighboring pre-fix line is frequently unrelated.
     """
     targets: dict[str, list[tuple[int, int]]] = {}
     lines = (patch_text or "").splitlines()
@@ -57,20 +148,21 @@ def extract_blame_target_lines(patch_text: str) -> dict[str, list[tuple[int, int
             while idx < n and not lines[idx].startswith(("diff --git ", "@@ ")):
                 hline = lines[idx]
                 if hline.startswith("-") and not hline.startswith("--- "):
-                    deleted_nums.append(old_line)
+                    body = hline[1:]
+                    if not filter_non_code or is_meaningful_code_line(body):
+                        deleted_nums.append(old_line)
                     old_line += 1
                     saw_plus_without_minus = False
                 elif hline.startswith("+") and not hline.startswith("+++ "):
-                    if not deleted_nums and not saw_plus_without_minus:
+                    if include_pure_insertions and not deleted_nums and not saw_plus_without_minus:
                         anchor_nums.append(max(1, old_line))
                         saw_plus_without_minus = True
                 elif not hline.startswith("\\"):
                     old_line += 1
                 idx += 1
 
-            chosen = deleted_nums if deleted_nums else anchor_nums
+            chosen = deleted_nums if deleted_nums else (anchor_nums if include_pure_insertions else [])
             if chosen:
-                # Merge contiguous lines into compact inclusive intervals
                 chosen_sorted = sorted(set(chosen))
                 spans = targets.setdefault(current_file, [])
                 start = prev = chosen_sorted[0]
@@ -87,18 +179,27 @@ def extract_blame_target_lines(patch_text: str) -> dict[str, list[tuple[int, int
     return targets
 
 
-_PORCELAIN_SHA_RE = re.compile(r"^([0-9a-f]{40})\s+\d+\s+\d+")
-
-
 def trace_szz_inducing_commits(
     git_dir: str | Path,
     bug_sha: str,
     fix_sha: str,
     patch_text: str,
+    ignore_ws_and_moves: bool = True,
+    filter_non_code: bool = True,
+    include_pure_insertions: bool = False,
+    fixed_ts: int | None = None,
 ) -> set[str]:
-    """Run git blame --porcelain on exact modified/deleted lines at `bug_sha` to find inducing SHAs."""
-    targets = extract_blame_target_lines(patch_text)
+    """Run `git blame --porcelain` on modified/deleted pre-fix lines at `bug_sha`."""
+    targets = extract_blame_target_lines(
+        patch_text,
+        filter_non_code=filter_non_code,
+        include_pure_insertions=include_pure_insertions,
+    )
     inducing: set[str] = set()
+    blame_flags = ["--porcelain"]
+    if ignore_ws_and_moves:
+        blame_flags.extend(["-w", "-M", "-C"])
+
     for fpath, spans in targets.items():
         for start, end in spans:
             proc = subprocess.run(
@@ -107,7 +208,7 @@ def trace_szz_inducing_commits(
                     "--git-dir",
                     str(git_dir),
                     "blame",
-                    "--porcelain",
+                    *blame_flags,
                     f"-L{start},{end}",
                     bug_sha,
                     "--",
@@ -120,12 +221,22 @@ def trace_szz_inducing_commits(
             )
             if proc.returncode != 0:
                 continue
+            cur_sha: str | None = None
+            cur_time: int | None = None
+            commit_times: dict[str, int] = {}
             for out_line in proc.stdout.splitlines():
                 m = _PORCELAIN_SHA_RE.match(out_line)
                 if m:
-                    sha = m.group(1)
-                    if sha != fix_sha and sha != "0" * 40:
-                        inducing.add(sha)
+                    cur_sha = m.group(1)
+                    cur_time = commit_times.get(cur_sha)
+                    if cur_sha != fix_sha and cur_sha != "0" * 40:
+                        if fixed_ts is None or cur_time is None or cur_time < fixed_ts:
+                            inducing.add(cur_sha)
+                elif cur_sha and out_line.startswith("committer-time "):
+                    ts_val = int(out_line.split(" ", 1)[1].strip())
+                    commit_times[cur_sha] = ts_val
+                    if fixed_ts is not None and ts_val >= fixed_ts and cur_sha in inducing:
+                        inducing.discard(cur_sha)
     return inducing
 
 
