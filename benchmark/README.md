@@ -1,13 +1,13 @@
 # `benchmark/`
 
-**Status:** NOT STARTED
+**Status:** IN PROGRESS (`T-008`, 2026-12-20)
 
-Planned submodules (to be created after dataset inspection & Decision D-003):
-- `defects4j/` — Adapter/metadata extraction for Defects4J
-- `flakeflagger/` — Adapter for FlakeFlagger dataset
-- `idoft/` — Adapter for IDoFT dataset
-- `bugswarm/` — Inspection/adapter for BugSwarm (pending feasibility & disk check)
-- `preprocessing/` — Leakage-safe temporal and project-held-out splitters
-- `evaluation/` — APFD, NDCG@K, Recall@K, budget curves, PR-AUC, Brier score
+Implemented components:
+- `colab/` — Google Colab extractor (`defects4j_pilot_colab.ipynb`) and bridge guide for Defects4J `v3.0.1`
+- `flakeflagger/` — Validated loader (`loader.py`) for `processed_data.csv` (`22,236` tests, `24` projects, `811` flaky) aligned with `test_results.csv`
+- `tests/` — Unit tests for dataset loading, feature subsets, and schema validation
 
-Raw datasets must never be committed to this directory; keep them under gitignored paths.
+Planned submodules:
+- `defects4j/` — Loader/feature builder for Colab-exported Defects4J tables (`T-008b`)
+- `idoft/` — Auxiliary category validation loader
+- `preprocessing/` & `evaluation/` — Shared ranking & budget evaluators

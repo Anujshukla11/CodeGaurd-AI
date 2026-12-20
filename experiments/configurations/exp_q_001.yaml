@@ -1,0 +1,39 @@
+# EXP-Q-001: Test Reliability Prediction Baseline on FlakeFlagger
+experiment_id: EXP-Q-001
+dataset: flakeflagger_processed_data_v2021
+seed: 42
+cv_strategy: GroupKFold
+n_splits: 5
+group_column: project
+feature_sets:
+  - full        # 23 features (static + dynamic coverage/ExecutionTime + historical churn)
+  - static      # 11 pre-execution static AST/test-smell/library features
+models:
+  - model_name: dummy_prior
+    calibration: none
+    class_weight: null
+  - model_name: logistic_regression
+    calibration: none
+    class_weight: null
+  - model_name: logistic_regression
+    calibration: sigmoid
+    class_weight: balanced
+  - model_name: random_forest
+    calibration: none
+    class_weight: null
+  - model_name: random_forest
+    calibration: sigmoid
+    class_weight: balanced
+  - model_name: random_forest
+    calibration: isotonic
+    class_weight: balanced
+  - model_name: hist_gbdt
+    calibration: none
+    class_weight: null
+  - model_name: hist_gbdt
+    calibration: sigmoid
+    class_weight: null
+  - model_name: hist_gbdt
+    calibration: isotonic
+    class_weight: null
+

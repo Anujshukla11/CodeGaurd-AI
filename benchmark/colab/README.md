@@ -14,3 +14,4 @@ The local Windows host has `~5.2 GB` free disk space on `C:` and JDK `25.0.2` on
 5. **Iterate Locally:** Train, calibrate, and evaluate ML models on Windows in `%LOCALAPPDATA%\codeguard-ai\venv`.
 
 > *(Optional accelerator: if you later approve creating a private GitHub repository for `codeguard-ai`, Colab can simply `git pull` your extraction scripts directly instead of re-uploading notebooks.)*
+
