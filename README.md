@@ -2,7 +2,7 @@
 
 **Reliability-Aware Regression Testing Platform**
 
-> **Project Status:** Weeks 1–2 Foundation (`T-001`–`T-004` completed). Literature review and dataset inspection are complete; architecture and research protocol decisions (`D-001`–`D-004`) are approved. Implementation of analysis and ML modules has not started yet.
+> **Project Status:** **Milestone M2 COMPLETED** (`T-001`–`T-008`, `33/33` unit/integration tests passing). Literature review, datasets, `repository_analyzer/`, and initial ML baselines (`EXP-Q-001`, `EXP-R-001`, `EXP-P-001`) are verified and logged. Ready to begin **M3** (ML refinement, calibration, & statistical validation).
 
 ## Overview
 
@@ -25,7 +25,7 @@ An initial heuristic baseline to be tested—not assumed optimal—is:
 
 $$P(t, c) = \frac{R(c) \times I(t, c) \times Q(t)}{D(t)}$$
 
-where $R(c)$ is estimated change risk, $I(t, c)$ is test-to-change relevance, $Q(t)$ is estimated test reliability, and $D(t)$ is execution duration/cost. This heuristic will be benchmarked against simpler baselines and learned ranking models.
+where $R(c)$ is estimated change risk, $I(t, c)$ is test-to-change relevance, $Q(t)$ is estimated test reliability, and $D(t)$ is execution duration/cost. In `EXP-P-001`, this raw `1/D` baseline is compared directly against a cost-dampened variant (`dampened_joint`: $1 / (1 + \log(1 + D))$) and learned Leave-One-Project-Out rankers (`HistGBDT`); see [EVALUATION_RESULTS.md](docs/EVALUATION_RESULTS.md).
 
 ## Repository Structure
 
@@ -38,24 +38,24 @@ codeguard-ai/
 ├── pyproject.toml
 ├── requirements.txt
 ├── docs/                  # Architecture, research, and project-memory documents
-├── repository_analyzer/   # Git diff, Java AST, dependency graph, test mapping (PENDING)
-├── ml/                    # Change risk, test reliability, ranking, failure analysis, XAI (PENDING)
-├── benchmark/             # Dataset adapters & evaluation harnesses (PENDING)
+├── repository_analyzer/   # Git diff, Java AST, dependency graph, test mapping (IMPLEMENTED)
+├── ml/                    # Risk, reliability, ranking (BASELINE DONE); failure analysis & XAI (PENDING)
+├── benchmark/             # FlakeFlagger & Defects4J adapters, SZZ tracer, eval metrics (IMPLEMENTED)
 ├── backend/               # FastAPI service, schemas, persistence (PENDING)
 ├── frontend/              # React + TypeScript dashboard (PENDING)
 ├── github_action/         # GitHub Actions CI integration (PENDING)
-├── experiments/           # Experiment configs, results, reports (PENDING)
-├── scripts/               # Utility & reproducibility scripts (PENDING)
+├── experiments/           # Verified configs and EXP-{Q,R,P}-001 JSON results
+├── scripts/               # Reproducible benchmark builders & experiment runners
 ├── docker/                # Container configs if justified later (PENDING)
-└── tests/                 # Cross-module integration & E2E tests (PENDING)
+└── tests/                 # Environment smoke & cross-module tests
 ```
 
 ## Documentation Map
 
 - **Project Status & Memory:** [PROJECT_STATUS.md](docs/PROJECT_STATUS.md), [TASKS.md](docs/TASKS.md), [MILESTONES.md](docs/MILESTONES.md), [PROGRESS_LOG.md](docs/PROGRESS_LOG.md), [HANDOFF.md](docs/HANDOFF.md), [NEXT_STEPS.md](docs/NEXT_STEPS.md)
-- **Research & Architecture:** [PROBLEM_STATEMENT.md](docs/PROBLEM_STATEMENT.md), [RESEARCH_BACKGROUND.md](docs/RESEARCH_BACKGROUND.md), [RESEARCH_QUESTIONS.md](docs/RESEARCH_QUESTIONS.md), [DATASETS.md](docs/DATASETS.md), [SYSTEM_ARCHITECTURE.md](docs/SYSTEM_ARCHITECTURE.md), [ROADMAP.md](docs/ROADMAP.md), [DECISION_LOG.md](docs/DECISION_LOG.md), [KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md)
+- **Research & Architecture:** [PROBLEM_STATEMENT.md](docs/PROBLEM_STATEMENT.md), [RESEARCH_BACKGROUND.md](docs/RESEARCH_BACKGROUND.md), [RESEARCH_QUESTIONS.md](docs/RESEARCH_QUESTIONS.md), [DATASETS.md](docs/DATASETS.md), [SYSTEM_ARCHITECTURE.md](docs/SYSTEM_ARCHITECTURE.md), [EXPERIMENTS.md](docs/EXPERIMENTS.md), [EXPERIMENT_LOG.md](docs/EXPERIMENT_LOG.md), [EVALUATION_RESULTS.md](docs/EVALUATION_RESULTS.md), [DATA_DICTIONARY.md](docs/DATA_DICTIONARY.md), [ROADMAP.md](docs/ROADMAP.md), [DECISION_LOG.md](docs/DECISION_LOG.md), [KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md)
 - **Engineering & Governance:** [MODULE_STATUS.md](docs/MODULE_STATUS.md), [SETUP_GUIDE.md](docs/SETUP_GUIDE.md), [CODE_CONVENTIONS.md](docs/CODE_CONVENTIONS.md), [TESTING.md](docs/TESTING.md), [RISKS.md](docs/RISKS.md), [BLOCKERS.md](docs/BLOCKERS.md), [SECURITY.md](docs/SECURITY.md)
-- **Deferred Research Docs** (to be created during protocol design and ML experimentation): `docs/ML_METHODOLOGY.md`, `docs/EXPERIMENTS.md`, `docs/EVALUATION_RESULTS.md`.
+- **Deferred Research Doc** (to be authored during `T-009` M3 model refinement): `docs/ML_METHODOLOGY.md`.
 
 ## Setup
 

@@ -1,0 +1,31 @@
+# EXP-R-001: Change-Risk Prediction R(c) on SZZ-Labeled Defects4J Pilot Commits
+experiment_id: EXP-R-001
+dataset: defects4j_5_projects_szz_commits
+seed: 42
+train_fraction: 0.70
+feature_sets:
+  - diff_plus_history
+  - diff_only
+models:
+  - model_name: churn_heuristic
+    calibration: none
+    class_weight: null
+  - model_name: logistic_regression
+    calibration: none
+    class_weight: null
+  - model_name: logistic_regression
+    calibration: sigmoid
+    class_weight: balanced
+  - model_name: random_forest
+    calibration: none
+    class_weight: null
+  - model_name: random_forest
+    calibration: sigmoid
+    class_weight: balanced
+  - model_name: hist_gbdt
+    calibration: none
+    class_weight: null
+  - model_name: hist_gbdt
+    calibration: sigmoid
+    class_weight: null
+

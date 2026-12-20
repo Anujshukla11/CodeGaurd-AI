@@ -20,4 +20,9 @@ This document tracks known architectural, methodological, data, and environmenta
 - **Syntax-level static AST (`tree-sitter-java`):** Without `JaCoCo` XML coverage, static call/dependency matching cannot fully resolve dynamic dispatch or complex cross-package inheritance hierarchies.
 - **Java-only initial support:** Multi-language support is out of scope for the core 12-week deliverable.
 - **Probabilistic recommendations only:** Risk scores, reliability scores, and failure classifications represent calibrated decision support, never definitive defect proof or root-cause guarantees.
-- **No implemented pipeline yet:** Functional code modules remain `NOT STARTED` while foundation tasks (`T-005`, `T-006`) conclude.
+
+## 4. Empirical & Methodological Limitations Found in M2 (`EXP-R-001`, `EXP-P-001`, 2026-12-20)
+- **Within-commit scalar `R(c)` invariance:** In a single commit's ranking `(R(c) * I(t,c) * Q(t)) / D(t)`, a commit-level constant `R(c)` cannot reorder tests relative to `I(t,c) * Q(t) / D(t)`. `R(c)` requires component/file disaggregation, cross-commit adaptive budget sizing, or non-linear tree interactions to affect test ordering directly.
+- **Raw `1/D` duration distortion:** Dividing scores by raw test durations (`min_duration = 1e-3s`) amplifies sub-10ms tests by up to `1000x`, lowering `APFD` from `0.8508` (`relevance_only`) to `0.6334` (`conceptual_heuristic`) before cost-dampening (`1/(1 + log1p(D))`) was introduced.
+- **Sampled history & pooled chronological split in `EXP-R-001`:** Past commit/author history counters in `EXP-R-001` reflect only the `1,231` SZZ-sampled commits rather than full repository logs, and the global chronological split pools timestamps across 5 projects (with `~18.0%` SZZ-sampled positive prevalence vs natural project rates).
+- **Pre-existing vs. patch-added triggers in Defects4J:** `17` of `158` extracted bugs only trigger in test classes added/rewritten during the fix; primary `EXP-P-001` evaluation therefore uses the `141` pre-existing-trigger bugs while reporting `158` separately for transparency.

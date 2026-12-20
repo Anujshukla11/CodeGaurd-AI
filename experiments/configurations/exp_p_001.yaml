@@ -1,0 +1,27 @@
+# EXP-P-001: Real (EXP-P-REAL) & Simulated Joint (EXP-P-SIM) Test Prioritisation & Ablations
+experiment_id: EXP-P-001
+seed: 42
+budgets:
+  - 0.10
+  - 0.25
+  - 0.50
+sim_flakiness_prevalences:
+  - 0.02
+  - 0.05
+  - 0.10
+sim_seeds:
+  - 42
+  - 43
+  - 44
+  - 45
+  - 46
+strategies:
+  - random
+  - cost_only
+  - relevance_only
+  - coverage_only
+  - risk_relevance_cost
+  - reliability_relevance_cost
+  - cost_unaware_joint
+  - conceptual_heuristic
+  - dampened_joint

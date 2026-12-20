@@ -2,6 +2,19 @@
 
 This document records verified engineering implementation work, tests run, and technical notes per module.
 
+## 2026-12-20 — Phase-2 Defects4J Ingestion, SZZ Tracer, `EXP-R-001` & `EXP-P-001` (`T-008b`)
+
+- **Implemented Files:**
+  - `benchmark/defects4j/szz_and_analyzer.py` & `scripts/build_defects4j_benchmarks.py`: Fixed-commit SZZ tracer (`git blame --porcelain` matching 40-char SHAs over `minimized_patch`), uniform project-window clean commit sampler (excluding Colab synthetic `D4J_*` commits), and `blob_sha`-cached pre-fix (`bug_sha`) `repository_analyzer` AST/graph builder generating `szz_commits.parquet` (`1,231` rows) and `prioritization_candidates.parquet` (`10,567` rows across `158` bugs).
+  - `benchmark/tests/test_szz_and_analyzer.py`: 2 unit tests covering patch hunk target lines and end-to-end temp-repo SZZ + candidate extraction.
+  - `ml/test_ranking/ranker.py`: Added `dampened_joint` (`(R * I * Q) / (1 + log1p(D))`) strategy to avoid raw `1/D` millisecond amplification.
+  - `experiments/configurations/{exp_r_001.yaml, exp_p_001.yaml}`, `scripts/{run_exp_r_001.py, run_exp_p_001.py}`, `experiments/results/{exp_r_001_results.json, exp_p_001_results.json}`: Verified reproducible experiment runners for Change-Risk (`EXP-R-001`), real prioritisation (`EXP-P-REAL`), and leak-free past-only simulated flakiness ablations (`EXP-P-SIM`).
+- **Verification:**
+  - `pytest -v` (after final code edit): **`33 passed in 24.71s`**.
+  - `run_exp_r_001.py` & `run_exp_p_001.py`: Completed cleanly (`exit 0`), saving verified JSON artifacts and documented in `EXPERIMENT_LOG.md` & `EVALUATION_RESULTS.md`.
+
+---
+
 ## 2026-12-20 — `benchmark/evaluation/`, `ml/change_risk/` & `ml/test_ranking/`
 
 - **Implemented Files:**

@@ -4,6 +4,22 @@ Chronological development history across meaningful work sessions.
 
 ---
 
+## Session 8 — 2026-12-20
+
+- **Objective:** Unpack the Phase-2 Colab Defects4J trace exports, implement leak-free SZZ commit labeling & pre-fix AST candidate construction, execute `EXP-R-001` & `EXP-P-001`, verify tests, and close Milestone **M2**.
+- **Work Completed:**
+  - Unpacked Colab `drive-download-20261220T190804Z-1-001.zip` into `%LOCALAPPDATA%\codeguard-ai\data\defects4j\` (`17` `metadata_full/*_full.csv`, `5` `*_bug_traces.parquet` totaling `158` bugs with real Ant JUnit timings, `141` with pre-existing trigger classes).
+  - Implemented `benchmark/defects4j/szz_and_analyzer.py`, `scripts/build_defects4j_benchmarks.py`, and 2 unit tests (`benchmark/tests/test_szz_and_analyzer.py`), filtering synthetic `D4J_*` commits and using upstream bare clones + `git blame --porcelain` SZZ to build `szz_commits.parquet` (`1,231` commits) and `prioritization_candidates.parquet` (`10,567` pre-fix AST pairs).
+  - Executed `EXP-R-001` (`scripts/run_exp_r_001.py` -> `HistGBDT` `diff_only` chronological `PR-AUC=0.4720`; `RandomForest` cross-project `FoldMean PR-AUC=0.7579`).
+  - Removed label leakage from `history_only` simulation in `run_exp_p_001.py`, added cost-dampened scoring `dampened_joint` (`(R*I*Q)/(1+log1p(D))`) in `ml/test_ranking/ranker.py`, and ran verified `EXP-P-001` across Track 3A (`141` real bugs + `158` reference) and Track 3B (`[SIMULATED JOINT]` at `2%`, `5%`, `10%` flakiness).
+  - Created `docs/EVALUATION_RESULTS.md` and synchronized `EXPERIMENT_LOG.md`, `DATA_DICTIONARY.md`, `KNOWN_LIMITATIONS.md`, `MODULE_STATUS.md`, `TESTING.md`, `TASKS.md` (`T-008` COMPLETED), `MILESTONES.md` (`M2` COMPLETED), `PROJECT_STATUS.md`, `HANDOFF.md`, `NEXT_STEPS.md`, and `README.md`.
+- **Tests and Checks Performed:**
+  - `pytest -v`: **`33 passed in 24.71s`** after final `ranker.py` edit.
+  - `scripts/build_defects4j_benchmarks.py`, `scripts/run_exp_r_001.py`, `scripts/run_exp_p_001.py`: all exited `0`.
+- **Next Actions:** Discuss and kick off Milestone `M3` (`T-009` full-history/component `R(c)` & tuned `Q(t)` + `ML_METHODOLOGY.md`, `T-010` statistical tests & cross-PR budgets, and planning `T-011` failure analysis & explainability).
+
+---
+
 ## Session 7 — 2026-12-20
 
 - **Objective:** Implement `benchmark/evaluation/`, `ml/change_risk/`, and `ml/test_ranking/` locally in parallel while user runs Cell 4 of `defects4j_trace_extractor.ipynb` in Colab.
