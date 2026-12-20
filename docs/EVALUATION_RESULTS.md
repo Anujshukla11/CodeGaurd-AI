@@ -35,7 +35,15 @@ Full table recorded in [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md#exp-q-001-flakeflag
 - **Full vs. static ablation:** Adding `ExecutionTime`, dynamic coverage footprint, and churn windows raised `FoldMean PR-AUC` from `0.0942` (`static`, `LogReg balanced+sigmoid`) to `0.1430` (`full`, `RandomForest balanced+isotonic`).
 - **Calibration benefit:** Platt scaling reduced `LogisticRegression` Brier error (`0.1035 -> 0.0396`) and `RandomForest` ECE (`0.0605 -> 0.0356`).
 
-### 2.2 Change-Risk Prediction `R(c)` (`EXP-R-001`)
+### 2.2 Change-Risk Prediction `R(c)` — Preliminary `EXP-R-001` vs. Remediated `EXP-R-002` (`T-017`)
+
+> **Latest Clean Run (`EXP-R-002`, `2026-12-21`):** Uses `szz_commits_v2.parquet` (`1,132` non-empty commits, `199` buggy, `933` clean, untruncated `--numstat`, `-w -M -C`, comment/blank/pure-insertion filtering, full-repo past-only history, verification-latency-safe `earliest_fixed_ts < committed_ts`). Full details and representative dropped/added/kept commit audit live in [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md).
+
+- **Honest Delta vs. `EXP-R-001` (no inflation claimed):** Cleaning truncation, empty diffs, and verification-latency leakage **lowered** absolute `PR-AUC` (`RF balanced+sigmoid` pooled `0.4668 → 0.3705`, cross-project `0.7579 → 0.7267` all / `0.6670` `no_bulk`; `churn_heuristic` `0.5878 → 0.5279` / `0.4270`).
+- **Bootstrap 95% CIs vs. `churn_heuristic`:** `logistic_regression` does **not** beat `churn_heuristic` (all CIs cross 0). `random_forest` (`balanced+sigmoid`) beats `churn_heuristic` on cross-project (`all`: `[+0.112, +0.219]`; `no_bulk`: `[+0.106, +0.235]`) and pooled `no_bulk` (`[+0.077, +0.373]`).
+- **Remaining caveats:** `19.2x` median churn confound persists (`230` vs `12` lines; `23.6%` buggy bulk vs `3.5%` clean); `4/5` projects are low power (`1–3` test positives) in per-project chronological splits; `17.6%` sampled rate exceeds natural `0.90%–1.80%` window rates.
+
+#### Historical Preliminary Table (`EXP-R-001` — Preserved Unchanged per `D-008`)
 
 Verified runs across `1,231` SZZ commits (`Cli` 235/47, `Codec` 174/24, `Csv` 177/27, `Lang` 465/93, `Time` 180/30):
 

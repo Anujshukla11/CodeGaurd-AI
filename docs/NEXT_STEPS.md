@@ -1,15 +1,9 @@
 # Next Steps
 
-## Exact Ordered Queue (Milestone `M3`)
+## Paused For `T-017` Review (Do Not Start `T-018` / `T-020` Until Approved)
 
-1. **`T-017` (`RESEARCH-CRITICAL`, P0) — Fix `ISS-001` & `ISS-002`, Run `EXP-R-002`:**
-   - Remove `50k` diff truncation by extracting exact line/file counts via `git diff --numstat`, exclude empty commits, filter blank/comment lines in `extract_blame_target_lines` + pass `git blame -w -M -C`, and fix `prior_buggy_file_commits` verification-latency leakage (`fixed_ts < committed_ts`).
-   - Run `EXP-R-002` with **per-project** and pooled chronological splits + cross-project `GroupKFold`, keeping `EXP-R-001` preserved intact.
-2. **`T-018` (`RESEARCH-CRITICAL`, P0) — Fix `ISS-003` & `ISS-004`, Run `EXP-P-002` & `EXP-P-SIM-002`:**
-   - Separate `static_only` vs `static_plus_coverage` tables for *all* heuristic and learned rankers using upgraded `T-016` non-clique graph features; add adversarial overlapping flaky fault tests, paired Wilcoxon tests, bootstrap CIs, and effect sizes.
-3. **`T-020` (`CORE-FOUNDATION`, P0) — Build `architecture_intelligence/`:**
-   - Now unblocked by `T-016`! Add separated structural/contract/test/`co_change` layers, `Ca`/`Ce`/Instability/centrality metrics, typed propagation paths, and 3 distinct risks (`Component`, `Change`, `Propagation`).
-4. **`T-019` (`RESEARCH-CRITICAL`, P1) — `Q(t)` sequential CI updater + `docs/ML_METHODOLOGY.md`.**
-
-### Verification Requirements
-- Test each increment independently (`pytest -v`) and log all new runs alongside preserved preliminary results.
+1. **Review `T-017` Findings:** Check `szz_v1_vs_v2_audit.json` (residual `19.2x` size confound, `45` dropped / `23` added, `Csv 086f434320e6` false-negative trade-off), 3-protocol `EXP-R-002` trade-offs (`4/5` per-project chronological splits are low power with `1–3` test positives; `CP-FoldPR=0.7267` all / `0.6670` `no_bulk` at `17.6%` sampled rate vs `0.90%–1.80%` natural rate), and confirm final `R(c)` evaluation protocol preference.
+2. **Next Approved Task — `T-018` (`RESEARCH-CRITICAL`, P0):**
+   - Fix `ISS-003` (`static_only` vs `static_plus_coverage` apples-to-apples grid, dampened cost norm, no fix-patch `R(c)` input) & `ISS-004` (adversarial overlapping flaky fault tests + historical fault catches for `history_only`).
+   - Run `EXP-P-002` & `EXP-P-SIM-002` with paired Wilcoxon signed-rank tests + bootstrap CIs while keeping `EXP-P-001` intact.
+3. **After `T-018` — `T-020` (`architecture_intelligence/` foundation, unblocked by `T-016`).**

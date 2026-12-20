@@ -6,17 +6,21 @@
 
 ## 2. Completed Work
 - **M1–M2 (`T-001`–`T-008`):** Scaffold, `LICENSE`, `D-000`–`D-004`, literature/datasets/protocol, `EXP-Q-001` (verified), preliminary `EXP-R-001` & `EXP-P-001` (preserved intact per `D-008`).
-- **Governance & Planning (`D-005`–`D-009`):** Root `AGENTS.md`, `DECISION_LOG.md`, `RESEARCH_QUESTIONS.md` (`RQ5`), `SYSTEM_ARCHITECTURE.md`, `ROADMAP.md`, `MILESTONES.md`, `TASKS.md` (`T-016`–`T-032`), preliminary banners on `EVALUATION_RESULTS.md` & `EXPERIMENT_LOG.md`.
-- **`T-016` (`ISS-005` RESOLVED):** Upgraded `repository_analyzer/{models.py,ast_parser.py,dependency_graph.py}` + 2 new tests (`field_type`, `param_type`, `return_type`, `throws_type`, `@Override`, overload `signature_key`, edge provenance, wildcard cliques excluded by default, self-method call guard).
+- **Governance & `T-016` (`510658c`, `55c8abd`):** Root `AGENTS.md`, `D-005`–`D-009`, `RQ5`, `T-016`–`T-032`, `repository_analyzer/` v2 (`ISS-005` RESOLVED).
+- **`T-017` (`ISS-002` RESOLVED; `ISS-001` MITIGATED & AUDITED):**
+  - `benchmark/defects4j/szz_and_analyzer.py`: Added `is_meaningful_code_line`, `parse_numstat_output`, `-w -M -C`, pure-insertion skipping, and `committer-time < fixed_ts` guard.
+  - `ml/change_risk/{features.py, pipeline.py}`: Mandatory `label_available_ts_col` verification-latency guard (`earliest_fixed_ts < current_ts`), `evaluate_per_project_chronological`, and `bootstrap_pr_auc_delta_ci`.
+  - `scripts/build_szz_v2_and_audit.py` & `scripts/run_exp_r_002.py` -> `szz_commits_v2.parquet` (`1,132` non-empty rows, `199` buggy), `szz_v1_vs_v2_audit.json` (`45` dropped, `23` added, `176` kept; `37` empty clean dropped; `19.2x` median churn confound persists), and `exp_r_002_results.json` (`RF balanced+sigmoid` CP-FoldPR `0.7267` all / `0.6670` `no_bulk`; `4/5` per-project splits low power with `1–3` test positives).
 
 ## 3. Current Task & Exact Status
-- **Next:** **`T-017`** (`RESEARCH-CRITICAL`, P0) — Fix `ISS-001` (SZZ `-w -M -C`, comment/blank filtering, `--numstat` without `50k` truncation, drop empty diffs) & `ISS-002` (verification-latency leakage in `prior_buggy_file_commits`), rebuild SZZ v2, run `EXP-R-002` (preserving `EXP-R-001`).
+- **Status:** **`T-017` COMPLETED — Paused for Project Owner review** before starting `T-018` (`EXP-P-002`/`EXP-P-SIM-002`) or `T-020` (`architecture_intelligence/`).
 
 ## 4. Remaining Open Audit Issues (`docs/ISSUES.md`)
-- `ISS-001` (`T-017`), `ISS-002` (`T-017`), `ISS-003` (`T-018`), `ISS-004` (`T-018`), `ISS-006` (partially resolved; `4.57 GB` free disk monitored, `36` EOL-only diffs untouched).
+- `ISS-001` (MITIGATED — residual `19.2x` size confound & false-negative trade-off documented), `ISS-003` (`T-018`), `ISS-004` (`T-018`), `ISS-006` (`4.57 GB` free disk, `36` EOL-only diffs).
 
 ## 5. Verification & Test Results
-- Full test suite verified after `T-016`: **`35 passed in 25.56s`** (`0` failures, `0` skipped) via `%LOCALAPPDATA%\codeguard-ai\venv\Scripts\python.exe -m pytest -v`.
+- Full test suite verified after `T-017`: **`37 passed in 26.41s`** (`0` failures, `0` skipped).
+- `exp_r_001_results.json` and `szz_commits.parquet` verified untouched.
 
 ## 6. Approved Architecture & Guardrails (Do Not Change Without Approval)
 - `D-005`: Extend `repository_analyzer/` + lean `architecture_intelligence/` & `change_planner/` sharing canonical entities.
@@ -25,4 +29,4 @@
 - `D-008`: Preserve preliminary experiments; add `RQ5`; never force statistical significance.
 
 ## 7. Recommended Next Action
-Execute **`T-017`** (fix `ISS-001` & `ISS-002` + run `EXP-R-002`), then **`T-018`** (`EXP-P-002` & `EXP-P-SIM-002` w/ Wilcoxon & bootstrap CIs), then **`T-020`** (`architecture_intelligence/` — now unblocked by `T-016`!).
+Review `T-017` SZZ v1-vs-v2 audit, protocol trade-offs (`per-project` low power vs `pooled` vs `cross-project`), and `EXP-R-002` results with the user, confirm final `R(c)` evaluation protocol preference, and request approval to begin **`T-018`** (`EXP-P-002` & `EXP-P-SIM-002`).

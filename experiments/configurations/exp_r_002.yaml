@@ -1,0 +1,33 @@
+# EXP-R-002: Leakage-Safe Change-Risk Prediction on SZZ v2 (preserving EXP-R-001)
+experiment_id: EXP-R-002
+dataset: defects4j_5_projects_szz_commits_v2
+seed: 42
+train_fraction: 0.70
+n_bootstrap: 1000
+feature_sets:
+  - diff_only
+  - diff_plus_repo_commit_history
+  - diff_plus_full_history_latency_safe
+models:
+  - model_name: churn_heuristic
+    calibration: none
+    class_weight: null
+  - model_name: logistic_regression
+    calibration: none
+    class_weight: null
+  - model_name: logistic_regression
+    calibration: sigmoid
+    class_weight: balanced
+  - model_name: random_forest
+    calibration: none
+    class_weight: null
+  - model_name: random_forest
+    calibration: sigmoid
+    class_weight: balanced
+  - model_name: hist_gbdt
+    calibration: none
+    class_weight: null
+  - model_name: hist_gbdt
+    calibration: sigmoid
+    class_weight: null
+

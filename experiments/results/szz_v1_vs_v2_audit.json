@@ -1,0 +1,454 @@
+{
+  "v1_total_rows": 1231,
+  "v1_total_buggy": 221,
+  "v2_total_rows": 1132,
+  "v2_total_buggy": 199,
+  "v2_total_clean": 933,
+  "v2_positive_rate": 0.17579505300353357,
+  "v2_buggy_median_churn": 230.0,
+  "v2_clean_median_churn": 12.0,
+  "v2_size_confound_ratio": 19.166666666666668,
+  "v2_buggy_bulk_count": 47,
+  "v2_clean_bulk_count": 33,
+  "v2_bulk_thresholds": {
+    "files": 20,
+    "total_churn": 1000
+  },
+  "projects": {
+    "Csv": {
+      "n_bugs_in_trace": 16,
+      "n_bugs_with_zero_v2_blame_targets": 0,
+      "total_repo_commits_in_window": 1111,
+      "natural_base_rate": 0.018001800180018002,
+      "v1_buggy_count": 27,
+      "v2_buggy_count_raw": 24,
+      "v2_buggy_count_kept_nonempty": 24,
+      "v2_clean_count_kept_nonempty": 150,
+      "dropped_from_v1": 6,
+      "added_in_v2": 3,
+      "kept_both": 21,
+      "jaccard_v1_v2": 0.7,
+      "empty_dropped_buggy": 0,
+      "empty_dropped_clean": 0,
+      "buggy_median_churn": 108.0,
+      "clean_median_churn": 8.0,
+      "buggy_bulk_share": 0.08333333333333333,
+      "clean_bulk_share": 0.013333333333333334
+    },
+    "Codec": {
+      "n_bugs_in_trace": 18,
+      "n_bugs_with_zero_v2_blame_targets": 2,
+      "total_repo_commits_in_window": 1327,
+      "natural_base_rate": 0.00904295403165034,
+      "v1_buggy_count": 24,
+      "v2_buggy_count_raw": 19,
+      "v2_buggy_count_kept_nonempty": 19,
+      "v2_clean_count_kept_nonempty": 147,
+      "dropped_from_v1": 6,
+      "added_in_v2": 1,
+      "kept_both": 18,
+      "jaccard_v1_v2": 0.72,
+      "empty_dropped_buggy": 0,
+      "empty_dropped_clean": 3,
+      "buggy_median_churn": 651.0,
+      "clean_median_churn": 6.0,
+      "buggy_bulk_share": 0.2631578947368421,
+      "clean_bulk_share": 0.034013605442176874
+    },
+    "Time": {
+      "n_bugs_in_trace": 26,
+      "n_bugs_with_zero_v2_blame_targets": 6,
+      "total_repo_commits_in_window": 386,
+      "natural_base_rate": 0.015544041450777202,
+      "v1_buggy_count": 30,
+      "v2_buggy_count_raw": 26,
+      "v2_buggy_count_kept_nonempty": 26,
+      "v2_clean_count_kept_nonempty": 145,
+      "dropped_from_v1": 4,
+      "added_in_v2": 0,
+      "kept_both": 26,
+      "jaccard_v1_v2": 0.8666666666666667,
+      "empty_dropped_buggy": 0,
+      "empty_dropped_clean": 5,
+      "buggy_median_churn": 267.0,
+      "clean_median_churn": 29.0,
+      "buggy_bulk_share": 0.4230769230769231,
+      "clean_bulk_share": 0.08275862068965517
+    },
+    "Cli": {
+      "n_bugs_in_trace": 37,
+      "n_bugs_with_zero_v2_blame_targets": 1,
+      "total_repo_commits_in_window": 673,
+      "natural_base_rate": 0.017830609212481426,
+      "v1_buggy_count": 47,
+      "v2_buggy_count_raw": 39,
+      "v2_buggy_count_kept_nonempty": 39,
+      "v2_clean_count_kept_nonempty": 143,
+      "dropped_from_v1": 13,
+      "added_in_v2": 5,
+      "kept_both": 34,
+      "jaccard_v1_v2": 0.6538461538461539,
+      "empty_dropped_buggy": 0,
+      "empty_dropped_clean": 13,
+      "buggy_median_churn": 169.0,
+      "clean_median_churn": 15.0,
+      "buggy_bulk_share": 0.20512820512820512,
+      "clean_bulk_share": 0.027972027972027972
+    },
+    "Lang": {
+      "n_bugs_in_trace": 61,
+      "n_bugs_with_zero_v2_blame_targets": 2,
+      "total_repo_commits_in_window": 2675,
+      "natural_base_rate": 0.014953271028037384,
+      "v1_buggy_count": 93,
+      "v2_buggy_count_raw": 91,
+      "v2_buggy_count_kept_nonempty": 91,
+      "v2_clean_count_kept_nonempty": 348,
+      "dropped_from_v1": 16,
+      "added_in_v2": 14,
+      "kept_both": 77,
+      "jaccard_v1_v2": 0.719626168224299,
+      "empty_dropped_buggy": 0,
+      "empty_dropped_clean": 16,
+      "buggy_median_churn": 239.0,
+      "clean_median_churn": 10.0,
+      "buggy_bulk_share": 0.23076923076923078,
+      "clean_bulk_share": 0.028735632183908046
+    }
+  },
+  "dropped_examples": [
+    {
+      "project": "Csv",
+      "sha": "086f434320e6",
+      "subject": "SANDBOX-206: fix whitespace handling w/ escaping, add an option to not remove trailing whi",
+      "files": 4,
+      "total_churn": 74,
+      "bugs_v1": [
+        13
+      ],
+      "bugs_v2": []
+    },
+    {
+      "project": "Csv",
+      "sha": "1166ca605bcc",
+      "subject": "No functional changes are contained in this commit: reformatted Java code to fix several f",
+      "files": 20,
+      "total_churn": 4558,
+      "bugs_v1": [
+        10
+      ],
+      "bugs_v2": []
+    },
+    {
+      "project": "Codec",
+      "sha": "161677911f5a",
+      "subject": "[CODEC-125] Implement a Beider-Morse phonetic matching codec. Apply Matthew's patch https:",
+      "files": 7,
+      "total_churn": 536,
+      "bugs_v1": [
+        14
+      ],
+      "bugs_v2": []
+    },
+    {
+      "project": "Codec",
+      "sha": "933331397104",
+      "subject": "[CODEC-58] Character set used by Base64 not documented. Apply modified patch. Better Javad",
+      "files": 3,
+      "total_churn": 402,
+      "bugs_v1": [
+        5
+      ],
+      "bugs_v2": []
+    },
+    {
+      "project": "Time",
+      "sha": "194de43297ee",
+      "subject": "Removed those pesky getDateOnlyMillis and getTimeOnlyMillis methods.",
+      "files": 10,
+      "total_churn": 550,
+      "bugs_v1": [
+        18
+      ],
+      "bugs_v2": []
+    },
+    {
+      "project": "Time",
+      "sha": "6682ab2abccb",
+      "subject": "Test DateTimeZone",
+      "files": 3,
+      "total_churn": 983,
+      "bugs_v1": [
+        17
+      ],
+      "bugs_v2": []
+    },
+    {
+      "project": "Cli",
+      "sha": "0823e1100abd",
+      "subject": "Removed the unused code from PosixParser",
+      "files": 1,
+      "total_churn": 66,
+      "bugs_v1": [
+        22
+      ],
+      "bugs_v2": []
+    },
+    {
+      "project": "Cli",
+      "sha": "180a16def56b",
+      "subject": "Added a parameter in HelpFormatter to specify the separator displayed between a long optio",
+      "files": 2,
+      "total_churn": 90,
+      "bugs_v1": [
+        31
+      ],
+      "bugs_v2": []
+    },
+    {
+      "project": "Lang",
+      "sha": "22f9c428e33c",
+      "subject": "Removing a few lines ending with whitespace. Very trivial commit",
+      "files": 1,
+      "total_churn": 6,
+      "bugs_v1": [
+        40
+      ],
+      "bugs_v2": []
+    },
+    {
+      "project": "Lang",
+      "sha": "2546311b2787",
+      "subject": "Added ordinalIndexOf() and associated unit tests.",
+      "files": 2,
+      "total_churn": 300,
+      "bugs_v1": [
+        30
+      ],
+      "bugs_v2": []
+    }
+  ],
+  "added_examples": [
+    {
+      "project": "Csv",
+      "sha": "2ec4c994c045",
+      "subject": "Renamed CSVParser.getLine() into getRecord() to avoid confusions since a record can span s",
+      "files": 2,
+      "total_churn": 41,
+      "bugs_v1": [],
+      "bugs_v2": [
+        16
+      ]
+    },
+    {
+      "project": "Csv",
+      "sha": "e23e79e0ceac",
+      "subject": "import of csv parser code, as donated by netcetera [code grant recorded]",
+      "files": 12,
+      "total_churn": 2674,
+      "bugs_v1": [],
+      "bugs_v2": [
+        10
+      ]
+    },
+    {
+      "project": "Codec",
+      "sha": "4d67ff229be5",
+      "subject": "Moved package private class CharsetEncodingNames to the main package under the name Requir",
+      "files": 19,
+      "total_churn": 1914,
+      "bugs_v1": [],
+      "bugs_v2": [
+        13
+      ]
+    },
+    {
+      "project": "Cli",
+      "sha": "16b91ad2b9f5",
+      "subject": "its now possible to specify the number of argument values an option can have, refactored p",
+      "files": 9,
+      "total_churn": 327,
+      "bugs_v1": [],
+      "bugs_v2": [
+        22,
+        26
+      ]
+    },
+    {
+      "project": "Cli",
+      "sha": "6bcbf153c449",
+      "subject": "applied some fixes to HelpFormatter, thanks to Rob and Boon",
+      "files": 1,
+      "total_churn": 125,
+      "bugs_v1": [],
+      "bugs_v2": [
+        31
+      ]
+    },
+    {
+      "project": "Lang",
+      "sha": "0dd253a756b2",
+      "subject": "Javadoc null behaviour",
+      "files": 5,
+      "total_churn": 117,
+      "bugs_v1": [],
+      "bugs_v2": [
+        41
+      ]
+    },
+    {
+      "project": "Lang",
+      "sha": "26c6a7c28f95",
+      "subject": "A DateUtils class from Ant. Still needs lots of thinking etc, but might as well be doing t",
+      "files": 4,
+      "total_churn": 411,
+      "bugs_v1": [],
+      "bugs_v2": [
+        65
+      ]
+    }
+  ],
+  "kept_examples": [
+    {
+      "project": "Csv",
+      "sha": "02c1b35939ee",
+      "subject": "Document why original object is needed",
+      "files": 1,
+      "total_churn": 2,
+      "bugs_v1": [
+        13
+      ],
+      "bugs_v2": [
+        13
+      ]
+    },
+    {
+      "project": "Csv",
+      "sha": "190390bf5dd8",
+      "subject": "[CSV-171] Negative numeric values in the first column are always quoted in minimal mode.",
+      "files": 3,
+      "total_churn": 73,
+      "bugs_v1": [
+        15
+      ],
+      "bugs_v2": [
+        15
+      ]
+    },
+    {
+      "project": "Codec",
+      "sha": "00da5921e530",
+      "subject": "Use constants in code for MIME and PEM chunk size instead of magic numbers.",
+      "files": 4,
+      "total_churn": 89,
+      "bugs_v1": [
+        9
+      ],
+      "bugs_v2": [
+        9
+      ]
+    },
+    {
+      "project": "Codec",
+      "sha": "1573a121c4fa",
+      "subject": "[CODEC-125] Implement a Beider-Morse phonetic matching codec. First commit. Thank you to M",
+      "files": 137,
+      "total_churn": 9504,
+      "bugs_v1": [
+        14
+      ],
+      "bugs_v2": [
+        14
+      ]
+    },
+    {
+      "project": "Time",
+      "sha": "01ed04f3a83f",
+      "subject": "Reduce logging from ZoneInfoCompiler by adding a verbose flag",
+      "files": 3,
+      "total_churn": 45,
+      "bugs_v1": [
+        11
+      ],
+      "bugs_v2": [
+        11
+      ]
+    },
+    {
+      "project": "Time",
+      "sha": "0e07ac6b2cff",
+      "subject": "Move from Joda CVS",
+      "files": 162,
+      "total_churn": 30537,
+      "bugs_v1": [
+        2,
+        3,
+        6,
+        13,
+        17,
+        18
+      ],
+      "bugs_v2": [
+        2,
+        3,
+        6,
+        13,
+        17,
+        18
+      ]
+    },
+    {
+      "project": "Cli",
+      "sha": "0149b8ade6ca",
+      "subject": "Simplified the GnuParser by removing the unused code due to mutually exclusive conditions.",
+      "files": 1,
+      "total_churn": 88,
+      "bugs_v1": [
+        12
+      ],
+      "bugs_v2": [
+        12
+      ]
+    },
+    {
+      "project": "Cli",
+      "sha": "02dd7c20646b",
+      "subject": "Switching from the IllegalStateException to trying hard to work. A better user experience ",
+      "files": 2,
+      "total_churn": 47,
+      "bugs_v1": [
+        25
+      ],
+      "bugs_v2": [
+        25
+      ]
+    },
+    {
+      "project": "Lang",
+      "sha": "04e1537d3c41",
+      "subject": "Initial version of LocaleUtils for review of concept",
+      "files": 1,
+      "total_churn": 193,
+      "bugs_v1": [
+        5,
+        54
+      ],
+      "bugs_v2": [
+        5
+      ]
+    },
+    {
+      "project": "Lang",
+      "sha": "0a7381942ca1",
+      "subject": "[LANG-597] vastly expanded TypeUtils",
+      "files": 3,
+      "total_churn": 1705,
+      "bugs_v1": [
+        15
+      ],
+      "bugs_v2": [
+        15
+      ]
+    }
+  ]
+}

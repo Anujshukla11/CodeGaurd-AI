@@ -2,6 +2,17 @@
 
 This document records verified engineering implementation work, tests run, and technical notes per module.
 
+## 2026-12-21 — SZZ v2 Audit, Verification-Latency Fix & `EXP-R-002` (`T-017`)
+
+- **Modified / Added Files:**
+  - `benchmark/defects4j/szz_and_analyzer.py`: Added `is_meaningful_code_line`, `parse_numstat_output`, `-w -M -C`, pure-insertion skip default, and `committer-time < fixed_ts` guard.
+  - `ml/change_risk/{features.py, pipeline.py, __init__.py}`: Added mandatory `label_available_ts_col` verification-latency guard (`ISS-002`), `COMMIT_HISTORY_FEATURE_COLUMNS`, precomputed numstat support, `evaluate_per_project_chronological`, and `bootstrap_pr_auc_delta_ci`.
+  - `scripts/{build_szz_v2_and_audit.py, run_exp_r_002.py}`, `experiments/configurations/exp_r_002.yaml`, `experiments/results/{szz_v1_vs_v2_audit.json, exp_r_002_results.json}`.
+  - `ml/tests/test_change_risk.py` & `benchmark/tests/test_szz_and_analyzer.py`: Updated leakage test (previously encoded instant bug discovery) and added 2 new regression tests.
+- **Verification:** `pytest -v` -> **`37 passed in 26.41s`**; `EXP-R-001` & `szz_commits.parquet` untouched.
+
+---
+
 ## 2026-12-21 — `repository_analyzer/` v2 Contract, Overload & Provenance Fixes (`T-016`, `ISS-005`)
 
 - **Modified Files:**

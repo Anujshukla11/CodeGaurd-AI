@@ -134,3 +134,53 @@
   ```powershell
   & "$env:LOCALAPPDATA\codeguard-ai\venv\Scripts\python.exe" -u scripts/run_exp_p_001.py
   ```
+
+---
+
+### EXP-R-002: Leakage-Safe Change-Risk Prediction (`R(c)`) on SZZ v2 Across 3 Evaluation Protocols (`T-017`)
+- **Date:** 2026-12-21
+- **Preservation Note (`D-008`):** `EXP-R-001` (`exp_r_001_results.json`) and `szz_commits.parquet` remain **completely unchanged** as historical preliminary baselines.
+- **SZZ v1 vs. v2 Label Audit (`experiments/results/szz_v1_vs_v2_audit.json`):**
+  - Upgrades: `is_meaningful_code_line` filter (skips blank, comments, Javadoc, imports/package, brace-only lines), skips pure-insertion anchor lines (`include_pure_insertions=False`), `git blame -w -M -C --porcelain`, `committer-time < fixed_ts` sanity guard, exact untruncated `git diff --numstat` + streaming hunk counts (`0` truncated diffs), empty commits dropped (`37` clean, `0` buggy).
+  - **Label Deltas:** `v1 = 1,231` rows (`221` buggy) → `v2 = 1,132` non-empty rows (`199` buggy, `933` clean, `17.58%` sampled positive rate vs **`0.90%–1.80%` natural window base rates**). **`45` dropped, `23` added, `176` kept** (Jaccard: `Cli 0.654`, `Csv 0.700`, `Lang 0.720`, `Codec 0.720`, `Time 0.867`). `11/158` bugs yielded zero v2 blame targets (`Time` 6, `Codec` 2, `Lang` 2, `Cli` 1).
+  - **Representative Examples:** Dropped true formatting noise (`Csv 1166ca605bcc`, `4,558` churn *"reformatted Java code"*; `Lang 22f9c428e33c` whitespace cleanup; `Codec 933331397104` Javadoc), gained move/rename links (`Csv 2ec4c994c045`, `Codec 4d67ff229be5`), **but** also dropped `Csv 086f434320e6` (real whitespace/escaping fix — false-negative trade-off!) and retained huge initial imports (`Time 0e07ac6b2cff`, `30,537` churn, `6` bugs; `Codec 1573a121c4fa`, `9,504` churn).
+  - **Size Confound Persists:** Median churn is **`230` (buggy) vs `12` (clean) = `19.2x` ratio**; bulk commits (`>= 20` files or `>= 1,000` churn) are `47/199` (`23.6%`) buggy vs `33/933` (`3.5%`) clean.
+- **Temporal Leakage Safeguards (`ISS-002`):** Full upstream repo history (`repo_prior_*`) buffered strictly at `committed_ts < query_ts`; `prior_buggy_file_commits` gated strictly on **`earliest_fixed_ts < query_ts`** (`342` non-zero rows; raises `ValueError` if timestamp column omitted).
+- **Configuration & Artifacts:** `experiments/configurations/exp_r_002.yaml`, `scripts/build_szz_v2_and_audit.py`, `scripts/run_exp_r_002.py`, `experiments/results/exp_r_002_results.json`, `seed=42`, `n_bootstrap=1000`.
+- **Actual Results — Variant 1 (`all_commits`, `n=1,132`, `buggy=199`, pooled test `n=340`, `29` positives = `8.53%`):**
+
+| Feature Set | Model | Cal | Macro PP-PR | Pooled PR | CP-FoldPR | CP-Brier | 95% CI ΔPR vs Churn (CP) |
+|---|---|---|---:|---:|---:|---:|---|
+| `diff_only` | `churn_heuristic` | `none` | 0.2300 | 0.2989 | 0.5279 | 0.1657 | `[+0.000, +0.000]` |
+| `diff_only` | `logistic_regression` | `sigmoid` | 0.2556 | 0.2979 | 0.5349 | 0.1134 | `[-0.047, +0.043]` |
+| `diff_only` | `random_forest` | `sigmoid` | **0.3260** | 0.3115 | 0.6993 | 0.0897 | `[+0.079, +0.187]` |
+| `diff_only` | `hist_gbdt` | `sigmoid` | 0.2424 | 0.3097 | 0.6568 | 0.0921 | `[+0.033, +0.144]` |
+| `diff_plus_repo_commit_history` | `logistic_regression` | `sigmoid` | 0.2990 | 0.2600 | 0.5411 | 0.1093 | `[-0.025, +0.064]` |
+| `diff_plus_repo_commit_history` | `random_forest` | `sigmoid` | 0.2890 | 0.3525 | **0.7276** | **0.0809** | `[+0.117, +0.227]` |
+| `diff_plus_repo_commit_history` | `hist_gbdt` | `none` | 0.2872 | 0.3579 | 0.6804 | 0.0870 | `[+0.061, +0.186]` |
+| `diff_plus_full_history_latency_safe` | `logistic_regression` | `sigmoid` | 0.2540 | 0.2580 | 0.5433 | 0.1105 | `[-0.031, +0.055]` |
+| `diff_plus_full_history_latency_safe` | `random_forest` | `none` | 0.2470 | **0.3765** | 0.7116 | 0.0851 | `[+0.113, +0.214]` |
+| `diff_plus_full_history_latency_safe` | `random_forest` | `sigmoid` | 0.2610 | 0.3705 | 0.7267 | 0.0825 | `[+0.112, +0.219]` |
+| `diff_plus_full_history_latency_safe` | `hist_gbdt` | `sigmoid` | 0.2279 | 0.3505 | 0.7169 | 0.0846 | `[+0.085, +0.203]` |
+
+- **Actual Results — Variant 2 (`no_bulk_commits`, `n=1,052`, `buggy=152`, pooled test `n=316`, `24` positives = `7.59%`):**
+
+| Feature Set | Model | Cal | Macro PP-PR | Pooled PR (CI Δ vs Churn) | CP-FoldPR (CI Δ vs Churn) | CP-FoldROC |
+|---|---|---|---:|---|---|---:|
+| `diff_only` | `churn_heuristic` | `none` | 0.1965 | 0.1819 | 0.4270 | 0.8307 |
+| `diff_only` | `random_forest` | `sigmoid` | 0.2518 | 0.3171 `[+0.042, +0.266]` | 0.5691 `[+0.030, +0.165]` | 0.9013 |
+| `diff_plus_repo_commit_history` | `random_forest` | `sigmoid` | 0.2708 | 0.3882 `[+0.083, +0.377]` | 0.6499 `[+0.100, +0.238]` | 0.9135 |
+| `diff_plus_full_history_latency_safe` | `random_forest` | `sigmoid` | **0.3001** | **0.4077** `[+0.077, +0.373]` | **0.6670** `[+0.106, +0.235]` | **0.9140** |
+| `diff_plus_full_history_latency_safe` | `hist_gbdt` | `sigmoid` | 0.2605 | 0.3634 | 0.6459 | 0.9149 |
+
+- **Per-Project Chronological Breakdown & Power Assessment (`all_commits`, `RF balanced+sigmoid`, `diff_plus_full_history_latency_safe`):**
+  - `Cli` (`n_te=55`, `pos_te=2` — **LOW POWER**), `Codec` (`n_te=50`, `pos_te=1` — **LOW POWER**), `Csv` (`n_te=53`, `pos_te=3` — **LOW POWER**), `Time` (`n_te=52`, `pos_te=3` — **LOW POWER**), `Lang` (`n_te=132`, `pos_te=7`). **4 of 5 projects have `< 5` test positives**, so per-project PR-AUC estimates carry high variance.
+- **Honest Comparison vs. `EXP-R-001` & Remaining Limitations:**
+  1. Absolute `PR-AUC` values **dropped** once truncation/noise/leakage were fixed (`RF balanced+sigmoid` pooled `0.4668 → 0.3705`, cross-project `0.7579 → 0.7267` all / `0.6670` `no_bulk`; `churn_heuristic` `0.5878 → 0.5279` / `0.4270`). That is expected when cleaning inflated/truncated labels—not a claim of model superiority over `EXP-R-001`.
+  2. Unlike `logistic_regression` (95% CI crosses 0 on every feature set), `random_forest` (`balanced+sigmoid`) shows a non-zero bootstrap CI gain over `churn_heuristic` cross-project (`[+0.112, +0.219]`) and on `no_bulk` (`[+0.106, +0.235]`), with `no_bulk` showing a consistent lift from full-repo commit history (`0.5691 → 0.6499`) and latency-safe known-bug history (`→ 0.6670`).
+  3. Sampled positive rate (`17.6%`) remains ~`10x–19x` higher than natural project defect rates (`0.90%–1.80%`), so real-world precision will be substantially lower; Defects4J covers only a subset of real bugs (so "clean" commits include unrecorded defects).
+- **Reproduction Commands:**
+  ```powershell
+  & "$env:LOCALAPPDATA\codeguard-ai\venv\Scripts\python.exe" -u scripts/build_szz_v2_and_audit.py
+  & "$env:LOCALAPPDATA\codeguard-ai\venv\Scripts\python.exe" -u scripts/run_exp_r_002.py
+  ```

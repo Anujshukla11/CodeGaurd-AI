@@ -2,27 +2,23 @@
 
 Audited directly against source code, datasets, and JSON outputs on `2026-12-21`.
 
-### ISS-001: SZZ Label Noise, Diff Truncation & 12.9x Size Confound (`EXP-R-001`)
+### ISS-001: SZZ Label Noise, Diff Truncation & Size Confound (`EXP-R-001` → `EXP-R-002`)
 - **Severity:** High
 - **Priority:** P0
-- **Affected Module:** `benchmark/defects4j/szz_and_analyzer.py`, `scripts/build_defects4j_benchmarks.py`
-- **Status:** OPEN
-- **Description:** Direct audit of `szz_commits.parquet` (`1,231` rows) found classic B-SZZ flaws: `extract_blame_target_lines` blames comments/blank lines/formatting and arbitrary pure-insertion anchor lines without `-w -M -C`. `diff_unified` is truncated at `50,000` chars (`45/221` = `20.4%` of buggy commits truncated vs `24/1,010` = `2.4%` clean), `40` clean commits (`0` buggy) have empty diffs, and median diff size is `12,262` chars (buggy) vs `950` chars (clean) — a `12.9x` size confound explaining why `churn_heuristic` alone reaches cross-project `ROC-AUC = 0.8765`. Global chronological `70/30` split also shifts project mix (`Lang`: `426` train -> `39` test; `Csv`: `30` train -> `147` test) and positive rate (`21.3%` -> `10.3%`).
-- **Expected Behaviour:** Unbiased diff features (via `--numstat` without truncation), filtered whitespace/comment/refactoring hunks, empty commits excluded, and per-project chronological splits reported alongside pooled splits.
-- **Actual Behaviour:** Size-confounded B-SZZ labels and hardcoded `~1:4` clean subsampling (`17.95%` positive rate).
-- **Proposed Resolution:** Refactor SZZ/feature extraction in `M3` (`T-009`), document label noise, and re-run `EXP-R-002`.
-- **Verification Status:** PENDING
+- **Affected Module:** `benchmark/defects4j/szz_and_analyzer.py`, `scripts/build_szz_v2_and_audit.py`
+- **Status:** **MITIGATED (Label Noise Documented, `2026-12-21`, `T-017`)**
+- **Description:** Direct audit of `szz_commits.parquet` (v1) found `50k` char truncation (`45/221` buggy diffs), `40` empty clean diffs, un-filtered comments/blanks/pure-insertions, missing `-w -M -C`, and a `12.9x` size confound.
+- **Resolution & Honest Residual Risk:** Built `szz_commits_v2.parquet` (preserving v1 intact) with exact untruncated `--numstat`, streaming hunk counts, `-w -M -C`, `is_meaningful_code_line` filtering, pure-insertion skipping, and `37` empty clean diffs removed (`45` dropped, `23` added, `176` kept; `Csv 1166ca605bcc` formatting commit cleanly dropped). **However**, audit confirmed residual B/AG-SZZ limits: `19.2x` median churn confound persists (`230` vs `12`), bulk commits (`>=20` files or `>=1000` churn) are `23.6%` buggy vs `3.5%` clean, `11/158` bugs lose all v2 targets, and `Csv 086f434320e6` (whitespace/escaping fix) is a real false-negative trade-off. Documented honestly in `EXP-R-002` (both `all_commits` and `no_bulk_commits`).
+- **Verification Status:** **VERIFIED** (`37 passed`, `szz_v1_vs_v2_audit.json`, `exp_r_002_results.json`).
 
 ### ISS-002: Verification-Latency Temporal Leakage in `prior_buggy_file_commits`
 - **Severity:** High
 - **Priority:** P0
 - **Affected Module:** `ml/change_risk/features.py`
-- **Status:** OPEN
-- **Description:** `build_commit_feature_table` enforces `committed_ts < ts_val`, but increments `file_buggy_counts` whenever `is_buggy == 1`. In reality, whether a commit introduced a bug is unknown until the bug is later fixed (`t_fix > ts_val`), leaking future bug-discovery information into earlier commits.
-- **Expected Behaviour:** Past defect counts at `ts_val` only include defects whose `fixed_timestamp < ts_val`.
-- **Actual Behaviour:** Uses `is_buggy_commit` immediately after `committed_ts`.
-- **Proposed Resolution:** Pass `fixed_timestamp` (label availability time) into history feature updates or exclude `prior_buggy_file_commits` when unavailable.
-- **Verification Status:** PENDING
+- **Status:** **RESOLVED (`2026-12-21`, `T-017`)**
+- **Description:** `build_commit_feature_table` incremented `file_buggy_counts` immediately after `committed_ts`, leaking future bug-fix discovery into earlier commits.
+- **Resolution:** Added mandatory `label_available_ts_col` verification-latency guard (`ValueError` if omitted with `include_buggy_history=True`). Buggy-file counts now activate strictly when `earliest_fixed_ts < current_ts` (same-second ties blocked). Added `include_buggy_history=False` option and full-repo past-only commit counts (`repo_prior_*`).
+- **Verification Status:** **VERIFIED** (regression tests in `ml/tests/test_change_risk.py`; `37 passed in 26.41s`).
 
 ### ISS-003: Non-Apples-to-Apples Feature Comparison & Fix-Patch Risk Input in `EXP-P-001`
 - **Severity:** High

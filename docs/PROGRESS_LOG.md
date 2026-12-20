@@ -4,6 +4,19 @@ Chronological development history across meaningful work sessions.
 
 ---
 
+## Session 10 — 2026-12-21 (`T-017`)
+
+- **Objective:** Remediate SZZ label/truncation issues (`ISS-001`) and verification-latency temporal leakage (`ISS-002`), audit v1 vs. v2 labels quantitatively, evaluate 3 protocols (`per-project`, `pooled`, `cross-project`) in `EXP-R-002` without altering `EXP-R-001`, and verify with regression tests.
+- **Work Completed:**
+  - Upgraded `benchmark/defects4j/szz_and_analyzer.py` (`is_meaningful_code_line`, `parse_numstat_output`, `-w -M -C`, pure-insertion skipping, `committer-time < fixed_ts` guard).
+  - Upgraded `ml/change_risk/{features.py,pipeline.py}` (mandatory `label_available_ts_col` guard raising `ValueError` if missing, `earliest_fixed_ts < current_ts`, `evaluate_per_project_chronological`, `bootstrap_pr_auc_delta_ci`) + added regression tests (`ml/tests/test_change_risk.py`, `benchmark/tests/test_szz_and_analyzer.py`).
+  - Built `szz_commits_v2.parquet` (`1,132` non-empty commits, `199` buggy, `37` empty clean dropped) + `szz_v1_vs_v2_audit.json` (`45` dropped, `23` added, `176` kept; residual `19.2x` median churn confound documented; `11/158` bugs lost all blame targets).
+  - Executed `EXP-R-002` across `all_commits` and `no_bulk_commits` (`EXP-R-001` preserved intact): `RF balanced+sigmoid` CP-FoldPR `0.7267` all / `0.6670` `no_bulk`, beating `churn_heuristic` with positive 95% CIs (`[+0.112, +0.219]`, `[+0.106, +0.235]`); `logistic_regression` CIs crossed 0.
+- **Tests Performed:** `pytest -v` -> **`37 passed in 26.41s`** (`0` failures, `0` skipped).
+- **Next Actions:** Pause for user review of `T-017` findings and final `R(c)` protocol choice before starting `T-018` or `T-020`.
+
+---
+
 ## Session 9 — 2026-12-21
 
 - **Objective:** Perform full read-only audit of code, Git, datasets, and experiment claims; apply approved Decisions `D-005`–`D-009`; create `AGENTS.md` and concrete task backlog (`T-016`–`T-032`); execute first increment `T-016` (`ISS-005` `repository_analyzer/` fixes).
