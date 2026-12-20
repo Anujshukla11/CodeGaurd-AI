@@ -1,6 +1,15 @@
-# Evaluation Results Summary (M1–M2 Baselines & Initial Validation)
+# Evaluation Results Summary (Historical Preliminary M1–M2 Baselines)
 
-> **Last Verified:** 2026-12-20  
+> [!WARNING]
+> **Audit Caveat (`2026-12-21`, Decision `D-008`):** While **`EXP-Q-001`** verified cleanly against `exp_q_001_results.json`, the **`EXP-R-001`** and **`EXP-P-001`** results below are **HISTORICAL PRELIMINARY BASELINES ONLY** and must **NOT** be cited as final research findings until `ISS-001`–`ISS-004` ([ISSUES.md](ISSUES.md)) are remediated in `EXP-R-002`, `EXP-P-002`, and `EXP-P-SIM-002`:
+> - `ISS-001`: `szz_commits.parquet` has a `12.9x` median diff-size confound (`12,262` vs `950` chars), `45/221` buggy diffs truncated at `50k` chars, and `40` empty clean diffs.
+> - `ISS-002`: `prior_buggy_file_commits` leaks future defect discovery (ignores verification latency `t_fix`).
+> - `ISS-003`: `EXP-P-001` gave `learned_hist_gbdt` dynamic classloader proxy `is_d4j_relevant` while heuristics saw `static_relevance` only (where `imports_pkg` cliques fired on `62.4%` of non-triggers), and scored `R(c)` on `minimized_patch`.
+> - `ISS-004`: `EXP-P-SIM` never marks true fault tests flaky (clean-separation upper bound only).
+>
+> All original numbers are preserved intact below per `D-008` for historical transparency.
+
+> **Last Verified:** 2026-12-20 (Audit banner added `2026-12-21`)  
 > **Rule:** Every metric in this document comes from executed experiments logged in [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md). All joint flakiness-injection experiments are explicitly marked **`[SIMULATED JOINT]`** per [Decision D-003](DECISION_LOG.md).
 
 ---
@@ -87,3 +96,4 @@ Summary at **`10%` simulated flakiness** (`2%` and `5%` logged in full in [EXPER
 - **`H2` (Test reliability `Q(t)` improves prioritisation over change-relevance-only):** **Supported in `[SIMULATED JOINT]` runs.** Adding `Q_hat(t)` via `cost_unaware_joint` (`0.011` wasted flaky tests), `dampened_joint` (`0.023`), or `learned_hist_gbdt_q_gated` (`0.023`) cut wasted flaky encounters before first fault discovery by **63%–82%** relative to `relevance_only` (`0.062`) without losing budget recall (`R@10% = 0.713–0.727` vs `0.710`).
 - **`H3` (Combining risk, relevance, reliability, and cost improves early fault detection under budgets):** **Supported once raw cost division is replaced by cost-dampened or learned ranking.** Raw division `(R*I*Q)/D` underperformed `relevance_only` on real budgets (`R@10% 0.643 vs 0.710`), demonstrating why empirical validation—not trusting an untested baseline formula—was critical. Both `dampened_joint` (`R@10%=0.724–0.727`, `TTFF=1.22s`) and `learned_hist_gbdt_cost_norm` (`R@25%=0.832`, `R@50%=0.922`, `APFDc=0.9119`) outperformed all single-signal baselines.
 - **`H4` (Calibrated confidence & selective reruns reduce misleading diagnoses):** **PENDING** (`ml/failure_analysis/` and `ml/explainability/` scheduled for `M5`).
+

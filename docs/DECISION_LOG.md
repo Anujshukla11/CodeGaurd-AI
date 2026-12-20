@@ -80,3 +80,61 @@ This log records all significant approved architectural, methodological, and eng
   - Adopt the **MIT License** (`LICENSE`) for original CodeGuard AI code.
 - **Reason:** MIT is standard, permissive, well-suited for student research/portfolio software, and clearly separated from upstream third-party dataset licenses (which remain governed by their own licenses and must not be committed to the repository).
 - **Expected Consequences:** `LICENSE` added to project root; `SETUP_GUIDE.md` will instruct creating Python virtual environments outside OneDrive.
+
+---
+
+### D-005: Expanded Platform Architecture (`repository_analyzer/` + `architecture_intelligence/` + `change_planner/`)
+- **Date:** 2026-12-21
+- **Status:** APPROVED (by Project Owner)
+- **Context:** Expanded CodeGuard AI positioning (*An Intelligent Code Change Planning, Risk Analysis, and Regression Testing Platform*) adds Before-Coding Change Planning, During-Coding Plan-vs-Diff Awareness, and first-class Architecture Intelligence alongside After-Coding Risk Analysis & Regression Testing.
+- **Alternatives Considered:**
+  1. Keep everything inside `repository_analyzer/` (causes module bloat and mixes low-level parsing with architecture/planning logic).
+  2. Rewrite `repository_analyzer/` from scratch (wastes verified parsing/Git/XML code).
+  3. Retain and improve `repository_analyzer/` for extraction, and add two lean, focused modules (`architecture_intelligence/` and `change_planner/`) sharing the same typed repository entities.
+- **Chosen Approach:** Option 3.
+- **Conditions:** Modules must share canonical repository entities/contracts without duplicating parsing or graph logic; keep module layouts minimal with no empty stubs or unnecessary abstractions.
+- **Expected Consequences:** Fix `repository_analyzer/` AST/graph gaps (`ISS-005`) first (`T-016`), then build `architecture_intelligence/` (`T-020`) and `change_planner/` (`T-021`) cleanly on top.
+
+---
+
+### D-006: Scope Prioritization, SQLite-First Portable Persistence & Deferred Extensions
+- **Date:** 2026-12-21
+- **Status:** APPROVED WITH CONDITIONS (by Project Owner)
+- **Context:** Local `C:` drive has `4.57 GB` free space (`RSK-001`), and the expanded vision exceeds a single-student 12-week budget if built with full enterprise infrastructure upfront.
+- **Chosen Approach:**
+  - Commit to **Research-Critical** (fixing `ISS-001`–`ISS-004`, statistical rigor, `failure_analysis/`, `explainability/`) and **Core MVP** (lean `architecture_intelligence/`, `change_planner/` including **`plan-vs-diff`**, FastAPI backend, lean React dashboard, GitHub Action demo).
+  - Use **SQLite** for the initial local MVP persistence layer.
+  - Defer (do **not** permanently remove from product vision): real-time IDE/LSP integration, multi-language support beyond Java, GNNs, Docker-heavy infrastructure, BugSwarm, and formal large-scale developer user studies.
+- **Conditions:** Persistence layer must remain modular/abstracted behind clean repository/DAO interfaces (e.g., SQLAlchemy / parameterized port) so PostgreSQL can replace SQLite in the future without rewriting domain logic. `plan-vs-diff` remains inside the core change-planning workflow.
+
+---
+
+### D-007: Deterministic Engineering Intelligence Core + Optional LLM Assistance Layer
+- **Date:** 2026-12-21
+- **Status:** APPROVED — OPTION A (by Project Owner)
+- **Context:** LLM integration carries API cost, privacy, reproducibility, and hallucination risks (`RSK-010`).
+- **Alternatives Considered:**
+  1. **Option A:** Deterministic / validated-ML engineering intelligence layer works 100% independently of any LLM API; LLM is an optional pluggable adapter consuming structured JSON outputs only.
+  2. **Option B:** Require a live LLM API key for core change planning and explanations.
+- **Chosen Approach:** **Option A**.
+- **Conditions:** AST parsing, architecture graph, component/change/propagation risk, change planning, and test prioritisation must never depend on an external LLM API. An optional LLM may only translate natural-language requests into structured queries and explain verified evidence—never invent files, dependencies, tests, or scores.
+
+---
+
+### D-008: Research Integrity Remediation (`ISS-001`–`ISS-004`) & Architecture-Aware `RQ5`
+- **Date:** 2026-12-21
+- **Status:** APPROVED (by Project Owner)
+- **Context:** Audit on `2026-12-21` uncovered SZZ `12.9x` size confound & `50k` truncation (`ISS-001`), verification-latency leakage (`ISS-002`), mixed static-vs-coverage comparison in `EXP-P-001` (`ISS-003`), and ideal flaky/fault separation in `EXP-P-SIM` (`ISS-004`).
+- **Chosen Approach:**
+  - Fix `ISS-001`–`ISS-004` before treating `EXP-R-001` or `EXP-P-001` as reliable research findings.
+  - Add **Architecture-Aware Impact Analysis** as a **secondary research question (`RQ5`)** without replacing `RQ1`–`RQ4`.
+- **Conditions:**
+  - Preserve `EXP-R-001` and `EXP-P-001` verbatim as **historical preliminary baselines** (do not overwrite or erase JSONs/logs).
+  - Do not force statistical significance claims when sample size does not support them; report paired tests (e.g., Wilcoxon), confidence intervals, effect sizes, and honest limitations.
+
+---
+
+### D-009: Governance Documentation (`AGENTS.md`) & Status Reconciliation
+- **Date:** 2026-12-21
+- **Status:** APPROVED (by Project Owner)
+- **Chosen Approach:** Create root `AGENTS.md`, reconcile stale status across `ROADMAP.md`, `SYSTEM_ARCHITECTURE.md`, `EVALUATION_RESULTS.md`, `EXPERIMENT_LOG.md`, `MILESTONES.md`, `TASKS.md`, `PROJECT_STATUS.md`, `HANDOFF.md`, and `README.md` while preserving historical progress. Mark `EXP-R-001` and `EXP-P-001` clearly as *preliminary*.

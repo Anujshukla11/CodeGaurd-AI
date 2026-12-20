@@ -4,6 +4,18 @@ Chronological development history across meaningful work sessions.
 
 ---
 
+## Session 9 — 2026-12-21
+
+- **Objective:** Perform full read-only audit of code, Git, datasets, and experiment claims; apply approved Decisions `D-005`–`D-009`; create `AGENTS.md` and concrete task backlog (`T-016`–`T-032`); execute first increment `T-016` (`ISS-005` `repository_analyzer/` fixes).
+- **Work Completed:**
+  - Direct audit discovered `ISS-001`–`ISS-006` (B-SZZ `12.9x` size confound, `50k` truncation, verification-latency leakage, mixed static/coverage comparison, optimistic simulator bias, `imports_pkg` cliques, missing `AGENTS.md`, `4.57 GB` free disk).
+  - Created root `AGENTS.md`; logged approved `D-005`–`D-009`; added `RQ5`; marked `EXP-R-001` & `EXP-P-001` as *historical preliminary baselines* without erasing them; updated `SYSTEM_ARCHITECTURE.md`, `ROADMAP.md`, `MILESTONES.md`, `TASKS.md`, `README.md`, `ISSUES.md`, `RISKS.md`.
+  - Implemented `T-016` (`repository_analyzer/{models.py,ast_parser.py,dependency_graph.py}`): extracted field/param/return/`throws` types, `@Override`, overload-safe `signature_key`, edge provenance (`syntax_direct` / `inferred_heuristic` / `package_wildcard`), defaulted `include_wildcard_imports=False`, ignored wildcard-only edges in BFS propagation, and guarded unqualified self-method calls. Added 2 unit tests (`ISS-005` marked `RESOLVED`).
+- **Tests Performed:** `pytest -v` -> **`35 passed in 25.56s`** (`0` failures, `0` skipped).
+- **Next Actions:** Proceed to `T-017` (fix `ISS-001` & `ISS-002`, run `EXP-R-002`), then `T-018`, then `T-020` (`architecture_intelligence/`).
+
+---
+
 ## Session 8 — 2026-12-20
 
 - **Objective:** Unpack the Phase-2 Colab Defects4J trace exports, implement leak-free SZZ commit labeling & pre-fix AST candidate construction, execute `EXP-R-001` & `EXP-P-001`, verify tests, and close Milestone **M2**.

@@ -1,16 +1,19 @@
 # Project Status
 
-- **Last Updated:** 2026-12-20
-- **Project Objective:** Build **CodeGuard AI**, a calibrated reliability-aware regression testing platform and research study evaluating joint risk-, relevance-, reliability-, and cost-aware test prioritisation under constrained CI budgets.
-- **Current Phase:** **M2 COMPLETED (`T-007`, `T-008`)** — Ready for Weeks 5–6 (`M3`: Core ML Refinement, Statistical Evaluation & Failure Analysis Planning).
-- **Current Milestone:** **M2 COMPLETED** (`2026-12-20`); preparing kickoff for **M3 (`T-009` / `T-010`)**.
-- **Overall Completion Estimate:** 2 of 7 milestones completed (`M1`, `M2`), with baseline ML prototypes (`EXP-Q-001`, `EXP-R-001`, `EXP-P-001`) already executed and `33/33` tests verified passing.
+- **Last Updated:** 2026-12-21 (`D-005`–`D-009` Approved; `AGENTS.md` Created; `T-016` Completed)
+- **Project Objective:** **CodeGuard AI** — *An Intelligent Code Change Planning, Risk Analysis, and Regression Testing Platform* (`D-005`–`D-009`).
+- **Current Phase:** **Milestone M3 IN PROGRESS** (Research Integrity Fixes & Architecture Foundation).
+- **Current Milestone:** **M3** (`T-016` completed & verified; next: `T-017` SZZ/verification-latency fixes & `EXP-R-002`, then `T-018` fair `EXP-P-002` / `EXP-P-SIM-002`, then `T-020` `architecture_intelligence/`).
+- **Overall Completion Estimate:** 2 of 7 milestones completed (`M1`, `M2` preliminary baselines); `M3` started (`1/5` tasks done: `T-016`).
 
-## Component Status Summary
+## Verified State Summary (`2026-12-21`)
 
-- **Completed (`M1` & `M2`):** Foundation (`M1`), `repository_analyzer/` (`11` tests), `ml/common/` (`3` tests), `benchmark/flakeflagger/` + `ml/test_reliability/` (`EXP-Q-001`), `benchmark/defects4j/` (`854`-bug metadata + `--porcelain` SZZ + pre-fix AST candidate builder, `158` traces across 5 projects), `benchmark/evaluation/`, `ml/change_risk/` (`EXP-R-001` on `1,231` SZZ commits), `ml/test_ranking/` (`EXP-P-001` Track 3A real + Track 3B `[SIMULATED JOINT]`).
-- **In Progress:** None (`T-008` completed cleanly; awaiting user direction for `M3` / `T-009`).
-- **Not Started:** `ml/failure_analysis/`, `ml/explainability/`, `backend/`, `frontend/`, `github_action/`.
-- **Active Blockers:** None.
+- **Completed & Verified (`35/35` pytest passing):**
+  - `M1` Foundation (`T-001`–`T-006`) + root [AGENTS.md](../AGENTS.md) + approved `D-005`–`D-009`.
+  - **`T-016` (`ISS-005` RESOLVED):** `repository_analyzer/` v2 (`13/13` tests): field/param/return/`throws` extraction, `@Override`, overload `signature_key`, edge provenance (`syntax_direct` / `inferred_heuristic` / `package_wildcard`), wildcard cliques excluded by default, self-call false-positive guard.
+  - `EXP-Q-001` verified directly from JSON (`FoldMean PR-AUC=0.1430` best).
+- **Preliminary Baselines Preserved (`D-008`):** `EXP-R-001` & `EXP-P-001` kept intact pending `ISS-001`–`ISS-004` remediation (`T-017`, `T-018`).
+- **Not Started:** `architecture_intelligence/` (`T-020` — unblocked now by `T-016`!), `change_planner/` (`T-022`), `ml/failure_analysis/` & `ml/explainability/` (`T-023`), `backend/` (`T-024`, SQLite-first portable DAO), `frontend/` (`T-025`), `github_action/` (`T-026`).
+- **Active Blockers:** None. (`C:` free space monitored at `4.57 GB`.)
 
-See [EVALUATION_RESULTS.md](EVALUATION_RESULTS.md), [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md), [MODULE_STATUS.md](MODULE_STATUS.md), and [NEXT_STEPS.md](NEXT_STEPS.md).
+See [AGENTS.md](../AGENTS.md), [TASKS.md](TASKS.md), [ISSUES.md](ISSUES.md), [DECISION_LOG.md](DECISION_LOG.md), and [NEXT_STEPS.md](NEXT_STEPS.md).

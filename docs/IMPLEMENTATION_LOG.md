@@ -2,6 +2,17 @@
 
 This document records verified engineering implementation work, tests run, and technical notes per module.
 
+## 2026-12-21 — `repository_analyzer/` v2 Contract, Overload & Provenance Fixes (`T-016`, `ISS-005`)
+
+- **Modified Files:**
+  - `repository_analyzer/models.py`: Added backward-compatible fields `parameter_types`, `return_type`, `thrown_types`, `is_override`, `signature` (+ `signature_key` property) on `JavaMethod`, `field_types` on `JavaClass`, and `signature` (+ `signature_key`) on `ChangedMethodRecord`.
+  - `repository_analyzer/ast_parser.py`: Extracted field declaration types (incl. generic type arguments), formal parameter types, return types, `throws` clauses, `@Override`, and overload signatures; switched `map_diff_to_methods` deduplication to `signature_key`.
+  - `repository_analyzer/dependency_graph.py`: Added `field_type`, `param_type`, `return_type`, `throws_type`, `overrides`, `provenance` / `provenances` tags (`syntax_direct` > `inferred_heuristic` > `package_wildcard`), defaulted `build_dependency_graph(include_wildcard_imports=False)`, ignored wildcard-only edges in `compute_impact_distances`, and prevented unqualified self-method calls from linking to same-package peers.
+  - `repository_analyzer/tests/{test_ast_parser.py, test_dependency_graph_and_mapper.py}`: Added 2 comprehensive unit tests verifying all `ISS-005` fixes.
+- **Verification:** `pytest -v` -> **`35 passed in 25.56s`** (`0` failures, `0` skipped).
+
+---
+
 ## 2026-12-20 — Phase-2 Defects4J Ingestion, SZZ Tracer, `EXP-R-001` & `EXP-P-001` (`T-008b`)
 
 - **Implemented Files:**

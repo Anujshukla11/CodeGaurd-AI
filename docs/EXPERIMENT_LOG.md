@@ -45,7 +45,8 @@
 
 ---
 
-### EXP-R-001: Change-Risk Prediction (`R(c)`) on SZZ-Labeled Defects4J Commits
+### EXP-R-001: Change-Risk Prediction (`R(c)`) on SZZ-Labeled Defects4J Commits *(PRELIMINARY — See `ISS-001`, `ISS-002`)*
+> **Audit Banner (`2026-12-21`, `D-008`):** Retained verbatim as a **historical preliminary baseline**. Do not treat as reliable research evidence until `EXP-R-002` fixes the `12.9x` B-SZZ diff-size confound, `50k` char truncation (`45/221` buggy diffs), `40` empty clean diffs (`ISS-001`), and `prior_buggy_file_commits` verification-latency leakage (`ISS-002`).
 - **Date:** 2026-12-20
 - **Hypothesis / RQ:** Baseline evaluation for Change-Risk prediction `R(c)`: how accurately do commit diff metrics (`diff_only`) and diff + past-only sampled commit history (`diff_plus_history`) predict whether a commit induces a real Defects4J bug under strict chronological (`70%/30%`) and 5-fold cross-project (`GroupKFold`) evaluation?
 - **Dataset & Version:** `szz_commits.parquet` built from Colab-extracted Defects4J `v3.0.1` traces (`minimized_patch` mapped back via pre-fix `git blame --porcelain` SZZ on upstream bare Git clones of `Cli`, `Codec`, `Csv`, `Lang`, `Time`), sampling clean commits uniformly across each project's Defects4J timeline:
@@ -86,7 +87,8 @@
 
 ---
 
-### EXP-P-001: Real (`EXP-P-REAL`) & `[SIMULATED JOINT]` (`EXP-P-SIM`) Test Prioritisation & Ablations
+### EXP-P-001: Real (`EXP-P-REAL`) & `[SIMULATED JOINT]` (`EXP-P-SIM`) Test Prioritisation & Ablations *(PRELIMINARY — See `ISS-003`, `ISS-004`)*
+> **Audit Banner (`2026-12-21`, `D-008`):** Retained verbatim as a **historical preliminary baseline**. Do not treat heuristic-vs-learned deltas as apples-to-apples or simulated `WastedFlaky` cuts as realistic bounds until `EXP-P-002` and `EXP-P-SIM-002` fix mixed static/coverage inputs (`ISS-003`), non-overlapping flaky/fault simulation (`ISS-004`), and add paired statistical tests + CIs.
 - **Date:** 2026-12-20
 - **Hypotheses / RQs:** Investigates `H1` (`R(c)` contribution), `H2` (`Q(t)` contribution), `H3` (joint prioritisation under `10%`, `25%`, `50%` time budgets), and compares `(R*I*Q)/D` vs. cost-dampened scoring `dampened_joint` (`(R*I*Q)/(1+log1p(D))`) and Leave-One-Project-Out `HistGBDT` learned ranking.
 - **Dataset & Version:** `prioritization_candidates.parquet` (`10,567` `(project, bug_id, test_class)` pairs across `158` Defects4J bugs in `Cli`, `Codec`, `Csv`, `Lang`, `Time` with real Ant JUnit class timings `D(t)` and strictly pre-fix `bug_sha` AST/graph relevance `I(t, c)`). Primary evaluation uses the **`141` bugs with pre-existing trigger classes** (`Cli` 29, `Codec` 18, `Csv` 15, `Lang` 60, `Time` 19); `158`-bug results (including `17` bugs with patch-added triggers) are logged separately for completeness.

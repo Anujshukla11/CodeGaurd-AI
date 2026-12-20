@@ -1,6 +1,6 @@
 # Research Questions & Hypotheses
 
-> **Status:** Initial research framing established. Literature review ([RESEARCH_BACKGROUND.md](RESEARCH_BACKGROUND.md)) and initial dataset inspection ([DATASETS.md](DATASETS.md)) are completed (`2026-12-18`). Experimental split protocols and exact feature baselines are next (`T-005`).
+> **Status:** Core research framing (`RQ1`–`RQ4`) established `2026-12-18`; secondary extension **`RQ5`** (Architecture-Aware Impact Analysis) added `2026-12-21` per approved Decision [D-008](DECISION_LOG.md). Existing `EXP-R-001` and `EXP-P-001` runs are **preliminary baselines** pending remediation of `ISS-001`–`ISS-004`.
 
 ## Central Research Direction
 
@@ -15,6 +15,7 @@
 - **RQ2 (Calibration & Reruns):** Can calibrated reliability estimates and selective rerun recommendations reduce misleading regression diagnoses caused by flaky tests without missing genuine regressions?
 - **RQ3 (Generalisation & Temporal Validity):** How well do change-risk, test-reliability, and ranking models generalise across temporal commit splits and unseen projects?
 - **RQ4 (Heuristic vs. Learned Ranking):** When and under what feature/data availability does a learned ranking model outperform a transparent weighted heuristic or simpler baselines (random, historical-failure, coverage-only, change-impact-only)?
+- **RQ5 (Secondary Extension — Architecture-Aware Impact Analysis, `D-008`):** Does a typed, provenance-tagged dependency graph (excluding package-wildcard cliques, adding field/parameter/return/override edges and separated co-change history) improve affected-file identification, static test selection, and change-risk prediction compared with simpler diff/file or v1-graph baselines? *(Note: evaluated using historical commits as lower-bound ground truth with explicit limitations; does not replace `RQ1`–`RQ4`.)*
 
 ## Initial Hypotheses (Unvalidated — To Be Tested)
 

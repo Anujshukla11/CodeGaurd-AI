@@ -19,8 +19,11 @@ All notable changes to architecture, APIs, models, dependencies, data processing
 - SZZ blame tracer and pre-fix AST prioritization builder (`benchmark/defects4j/szz_and_analyzer.py`, `scripts/build_defects4j_benchmarks.py`, 2 tests).
 - Cost-dampened prioritisation strategy `dampened_joint` (`(R * I * Q) / (1 + log1p(D))`) in `ml/test_ranking/ranker.py`.
 - Reproducible `EXP-R-001` & `EXP-P-001` configs, runners, verified JSON result artifacts, and `docs/EVALUATION_RESULTS.md`.
+- Root `AGENTS.md` governance contract (`D-009`), approved Decisions `D-005`–`D-009`, secondary `RQ5`, and concrete `T-016`–`T-032` task plan.
+- `repository_analyzer/` v2 (`T-016`, `ISS-005`): field/param/return/`throws` extraction, `@Override`, overload-safe `signature_key`, edge provenance (`syntax_direct`, `inferred_heuristic`, `package_wildcard`), and wildcard clique exclusion.
 
 ### Changed
+- Reconciled stale docs (`README.md`, `ROADMAP.md`, `SYSTEM_ARCHITECTURE.md`, `MILESTONES.md`, `TASKS.md`, `RISKS.md`, `ISSUES.md`, `PROJECT_STATUS.md`, `HANDOFF.md`) and marked `EXP-R-001` & `EXP-P-001` clearly as historical preliminary baselines (`D-008`).
 - Approved and logged `D-001`–`D-004`; resolved `BLK-001`; deferred BugSwarm (`T-004`).
 - Pinned core M1–M2 Python dependencies in `pyproject.toml` and `requirements.txt`; verified external `.venv` setup (`SETUP_GUIDE.md`, `REPRODUCIBILITY.md`, `TESTING.md`).
 - Updated `run_exp_p_001.py` Track 3B (`[SIMULATED JOINT]`) to estimate `Q_hat(t)` strictly from past 20-build Binomial history with zero future fault leakage and added `learned_hist_gbdt_q_gated`.
