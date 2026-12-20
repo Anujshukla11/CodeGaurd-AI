@@ -1,0 +1,281 @@
+"""Precise patch-line SZZ blame tracing and repository-analyzer candidate extraction."""
+
+from __future__ import annotations
+
+import json
+import logging
+from pathlib import Path
+import re
+import subprocess
+
+from git import Repo
+
+from repository_analyzer.ast_parser import parse_java_source
+from repository_analyzer.dependency_graph import build_dependency_graph
+from repository_analyzer.git_diff import parse_unified_diff
+from repository_analyzer.models import ChangedFile, ChangedMethodRecord, JavaFileInfo
+from repository_analyzer.test_mapper import discover_tests, map_tests_to_change
+
+logger = logging.getLogger(__name__)
+
+_HUNK_HDR_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+_DIFF_HDR_RE = re.compile(r"^diff --git a/(.+?) b/(.+)$")
+
+
+def extract_blame_target_lines(patch_text: str) -> dict[str, list[tuple[int, int]]]:
+    """Extract exact pre-fix line spans to blame (excluding untouched -U3 context lines).
+
+    - For deleted/modified (`-`) lines, blames exact deleted line numbers.
+    - For pure insertions (`+` without `-`), blames the single adjacent pre-fix line.
+    """
+    targets: dict[str, list[tuple[int, int]]] = {}
+    lines = (patch_text or "").splitlines()
+    idx = 0
+    n = len(lines)
+    current_file: str | None = None
+
+    while idx < n:
+        line = lines[idx]
+        m = _DIFF_HDR_RE.match(line)
+        if m:
+            current_file = m.group(1).strip().replace("\\", "/")
+            idx += 1
+            continue
+        if current_file and line.startswith("--- a/"):
+            current_file = line[len("--- a/") :].strip().replace("\\", "/")
+            idx += 1
+            continue
+
+        hm = _HUNK_HDR_RE.match(line)
+        if hm and current_file:
+            old_line = int(hm.group(1))
+            idx += 1
+            deleted_nums: list[int] = []
+            anchor_nums: list[int] = []
+            saw_plus_without_minus = False
+
+            while idx < n and not lines[idx].startswith(("diff --git ", "@@ ")):
+                hline = lines[idx]
+                if hline.startswith("-") and not hline.startswith("--- "):
+                    deleted_nums.append(old_line)
+                    old_line += 1
+                    saw_plus_without_minus = False
+                elif hline.startswith("+") and not hline.startswith("+++ "):
+                    if not deleted_nums and not saw_plus_without_minus:
+                        anchor_nums.append(max(1, old_line))
+                        saw_plus_without_minus = True
+                elif not hline.startswith("\\"):
+                    old_line += 1
+                idx += 1
+
+            chosen = deleted_nums if deleted_nums else anchor_nums
+            if chosen:
+                # Merge contiguous lines into compact inclusive intervals
+                chosen_sorted = sorted(set(chosen))
+                spans = targets.setdefault(current_file, [])
+                start = prev = chosen_sorted[0]
+                for val in chosen_sorted[1:]:
+                    if val == prev + 1:
+                        prev = val
+                    else:
+                        spans.append((start, prev))
+                        start = prev = val
+                spans.append((start, prev))
+            continue
+        idx += 1
+
+    return targets
+
+
+_PORCELAIN_SHA_RE = re.compile(r"^([0-9a-f]{40})\s+\d+\s+\d+")
+
+
+def trace_szz_inducing_commits(
+    git_dir: str | Path,
+    bug_sha: str,
+    fix_sha: str,
+    patch_text: str,
+) -> set[str]:
+    """Run git blame --porcelain on exact modified/deleted lines at `bug_sha` to find inducing SHAs."""
+    targets = extract_blame_target_lines(patch_text)
+    inducing: set[str] = set()
+    for fpath, spans in targets.items():
+        for start, end in spans:
+            proc = subprocess.run(
+                [
+                    "git",
+                    "--git-dir",
+                    str(git_dir),
+                    "blame",
+                    "--porcelain",
+                    f"-L{start},{end}",
+                    bug_sha,
+                    "--",
+                    fpath,
+                ],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                errors="replace",
+            )
+            if proc.returncode != 0:
+                continue
+            for out_line in proc.stdout.splitlines():
+                m = _PORCELAIN_SHA_RE.match(out_line)
+                if m:
+                    sha = m.group(1)
+                    if sha != fix_sha and sha != "0" * 40:
+                        inducing.add(sha)
+    return inducing
+
+
+def _map_patch_to_pre_fix_methods(
+    changed_files: list[ChangedFile],
+    pre_fix_map: dict[str, JavaFileInfo],
+) -> list[ChangedMethodRecord]:
+    """Map patch hunks using pre-fix (`old_line_range`) coordinates against `bug_sha` AST."""
+    records: list[ChangedMethodRecord] = []
+    seen: set[str] = set()
+    for cf in changed_files:
+        if not cf.is_java:
+            continue
+        f_info = pre_fix_map.get(cf.old_path or cf.path) or pre_fix_map.get(cf.path)
+        if f_info is None:
+            continue
+        for cls in f_info.classes:
+            for method in cls.methods:
+                for hunk in cf.hunks:
+                    old_r = hunk.old_line_range
+                    overlaps = (
+                        old_r is not None
+                        and old_r[0] <= method.end_line
+                        and method.start_line <= old_r[1]
+                    ) or (
+                        old_r is None and method.start_line <= hunk.old_start <= method.end_line
+                    )
+                    if overlaps and method.qualified_name not in seen:
+                        seen.add(method.qualified_name)
+                        records.append(
+                            ChangedMethodRecord(
+                                file_path=f_info.file_path,
+                                qualified_name=method.qualified_name,
+                                class_name=cls.name,
+                                method_name=method.name,
+                                change_reason="modified",
+                                overlapping_added_lines=len(hunk.added_lines),
+                                overlapping_deleted_lines=len(hunk.deleted_lines),
+                                cyclomatic_complexity=method.cyclomatic_complexity,
+                            )
+                        )
+                        break
+    return records
+
+
+def build_test_class_candidates_for_bug(
+    repo: Repo,
+    bug_row: dict[str, object],
+    blob_cache: dict[str, JavaFileInfo],
+    risk_score: float = 0.5,
+) -> list[dict[str, object]]:
+    """Run repository_analyzer on a historical Defects4J `bug_sha` to score test classes.
+
+    All source ASTs and dependency edges are extracted strictly from `bug_sha` (pre-fix),
+    never from `fix_sha` source files, and pre-existing vs. patch-added trigger flags are tracked.
+    """
+    bug_sha = str(bug_row["revision_buggy"])
+    patch_txt = str(bug_row.get("minimized_patch") or bug_row.get("fix_commit_diff") or "")
+    changed_files = parse_unified_diff(patch_txt)
+
+    commit_obj = repo.commit(bug_sha)
+    head_map: dict[str, JavaFileInfo] = {}
+    for blob in commit_obj.tree.traverse():
+        if blob.type == "blob" and blob.path.endswith(".java"):
+            norm_path = blob.path.replace("\\", "/")
+            cache_key = f"{blob.hexsha}:{norm_path}"
+            if cache_key not in blob_cache:
+                raw = blob.data_stream.read()
+                blob_cache[cache_key] = parse_java_source(raw, file_path=norm_path)
+            head_map[norm_path] = blob_cache[cache_key]
+
+    parsed_files = [head_map[k] for k in sorted(head_map)]
+    changed_methods = _map_patch_to_pre_fix_methods(changed_files, head_map)
+    dep_graph = build_dependency_graph(parsed_files)
+    discovered = discover_tests(parsed_files)
+
+    # Aggregate class-level D4J metadata & Ant JUnit durations
+    timings: dict[str, float] = json.loads(str(bug_row.get("class_timings_json") or "{}"))
+    relevant_set = {
+        c.strip() for c in str(bug_row.get("relevant_test_classes") or "").split(";") if c.strip()
+    }
+    trigger_methods = [
+        t.strip() for t in str(bug_row.get("trigger_tests") or "").split(";") if t.strip()
+    ]
+    trigger_classes = {t.split("::", 1)[0] for t in trigger_methods}
+    pre_existing_trig_classes = {
+        c.strip()
+        for c in str(bug_row.get("pre_existing_trigger_classes") or "").split(";")
+        if c.strip()
+    }
+
+    # Score discovered test methods, then aggregate to test-class level matching JUnit class timings
+    method_scores = map_tests_to_change(
+        tests=discovered,
+        changed_files=changed_files,
+        changed_methods=changed_methods,
+        dependency_graph=dep_graph,
+    )
+    score_by_class: dict[str, dict[str, object]] = {}
+    for ms in method_scores:
+        # Derive qualified class from test_name `pkg.Class.method`
+        cls_qname = ms.test_name.rsplit(".", 1)[0]
+        prev = score_by_class.get(cls_qname)
+        if prev is None or ms.static_score > float(prev["static_score"]):
+            score_by_class[cls_qname] = {
+                "static_score": float(ms.static_score),
+                "graph_distance": ms.graph_distance,
+                "matched_methods_count": len(ms.matched_changed_methods),
+            }
+
+    # Ensure every timed test class in the suite is represented as a candidate
+    all_candidate_classes = sorted(set(timings.keys()) | trigger_classes)
+    # Fallback name-mirror match for any timed class whose test methods weren't discovered
+    modified_cls_names = {
+        c.strip() for c in str(bug_row.get("classes_modified") or "").split(";") if c.strip()
+    }
+
+    rows: list[dict[str, object]] = []
+    for test_cls in all_candidate_classes:
+        dur = float(timings.get(test_cls, 0.01))
+        ast_info = score_by_class.get(test_cls)
+        if ast_info is not None:
+            static_rel = float(ast_info["static_score"])
+            graph_dist = ast_info["graph_distance"]
+        else:
+            # Package + Test suffix fallback if class was in timings but parsed differently
+            static_rel = 0.0
+            graph_dist = None
+            for mod_c in modified_cls_names:
+                mod_simple = mod_c.rsplit(".", 1)[-1]
+                mod_pkg = mod_c.rsplit(".", 1)[0] if "." in mod_c else ""
+                cls_simple = test_cls.rsplit(".", 1)[-1]
+                cls_pkg = test_cls.rsplit(".", 1)[0] if "." in test_cls else ""
+                if cls_pkg == mod_pkg and cls_simple in {f"{mod_simple}Test", f"{mod_simple}Tests"}:
+                    static_rel = 0.65
+                    break
+
+        rows.append(
+            {
+                "project": str(bug_row["project"]),
+                "bug_id": int(bug_row["bug_id"]),
+                "test_class": test_cls,
+                "duration_seconds": max(dur, 1e-3),
+                "static_relevance": static_rel,
+                "graph_distance": -1 if graph_dist is None else int(graph_dist),
+                "is_d4j_relevant": int(test_cls in relevant_set),
+                "is_trigger_class": int(test_cls in trigger_classes),
+                "is_pre_existing_trigger": int(test_cls in pre_existing_trig_classes),
+                "change_risk_r": float(risk_score),
+                "num_changed_methods": len(changed_methods),
+            }
+        )
+    return rows

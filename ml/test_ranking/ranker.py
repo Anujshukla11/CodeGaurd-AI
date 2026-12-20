@@ -21,6 +21,7 @@ STRATEGIES: tuple[str, ...] = (
     "risk_relevance_cost",
     "reliability_relevance_cost",
     "conceptual_heuristic",
+    "dampened_joint",
     "cost_unaware_joint",
     "weighted_power",
 )
@@ -88,6 +89,9 @@ def score_candidate(
     if strategy == "conceptual_heuristic":
         # Baseline formula: P(t, c) = [R(c) * I(t, c) * Q(t)] / D(t)
         return (r * i * q) / d
+    if strategy == "dampened_joint":
+        # Cost-dampened variant preventing sub-millisecond tests from dominating relevance
+        return (r * i * q) / (1.0 + float(np.log1p(d)))
     if strategy == "cost_unaware_joint":
         # Ablation: omits execution cost D(t)
         return r * i * q
@@ -251,3 +255,4 @@ class LearnedTestRanker:
             )
             for rank_idx, (sc, c) in enumerate(scored, start=1)
         ]
+
