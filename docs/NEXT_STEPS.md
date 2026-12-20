@@ -2,11 +2,9 @@
 
 ## Immediate Next Actions
 
-1. **User Step (`T-008b`):** Run the fixed [defects4j_pilot_colab.ipynb](../benchmark/colab/defects4j_pilot_colab.ipynb) in Google Colab and download `metadata/` + `pilot_summary.parquet` into `%LOCALAPPDATA%\codeguard-ai\data\defects4j\`.
-2. **Defects4J Integration & Change-Risk Baseline (`T-008b` $\rightarrow$ `T-009`):**
-   - Build `benchmark/defects4j/` loader and expand Colab extractor to collect real test execution durations $D(t)$ and commit diff features for pilot projects (`Lang`, `Math`, `Time` / `Cli`).
-   - Implement initial Change-Risk $R(c)$ and Test-Prioritisation $P(t, c)$ baselines.
-3. **Reliability Refinement (M3 `T-009`):** Investigate LightGBM + vocabulary features or prevalence-aware thresholding to improve `EXP-Q` cross-project F1 above baseline (`0.1484` OOF / `0.1430` PR-AUC).
+1. **User Step (Colab Phase-2 Trace Extraction):** Run [defects4j_trace_extractor.ipynb](../benchmark/colab/defects4j_trace_extractor.ipynb) in Google Colab (if your previous `/content/defects4j` session is still open, skip re-cloning and run Cells 1–3 directly) to export pilot commit diffs, pre-fix test checks, and test durations $D(t)$ for `Csv`, `Codec`, `Time`, `Cli`, and `Lang`.
+2. **Change-Risk & Prioritisation Baselines (`T-008b` $\rightarrow$ `T-009`):**
+   - Load the exported `traces/*.parquet` files on Windows, compute AST/diff/churn features with `repository_analyzer/`, and train/evaluate Change-Risk $R(c)$ (`EXP-R`) and Prioritisation $P(t, c)$ (`EXP-P`).
 
 ### Verification Requirements
-- All new `benchmark/defects4j/` and `ml/` modules require unit tests verifying zero temporal or project-group leakage.
+- All new feature extractors and baselines must enforce strict `t < fixed_timestamp` / `committed_ts` cutoffs and separate pre-existing vs. patch-added tests.

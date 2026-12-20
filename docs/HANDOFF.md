@@ -9,8 +9,10 @@
 - **M2 (`T-007`):** Full `repository_analyzer/` package (`11` tests passing).
 - **M2 (`T-008a`):** `ml/common/`, `benchmark/flakeflagger/`, `ml/test_reliability/`, `DATA_DICTIONARY.md`, and `EXP-Q-001` baseline logged in [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md).
 
+- **M2 (`T-008b` Stage 1):** Unpacked all `17` Defects4J metadata CSVs (`854` bugs) + `pilot_summary.parquet` into `%LOCALAPPDATA%\codeguard-ai\data\defects4j\`, implemented `benchmark/defects4j/loader.py` + tests, and created `benchmark/colab/defects4j_trace_extractor.ipynb` (verified against `Project.pm`/`Utils.pm` `D4J_DEBUG=1`).
+
 ## 3. Current Task & Exact Status
-- **Active (`T-008b`):** User running fixed [defects4j_pilot_colab.ipynb](../benchmark/colab/defects4j_pilot_colab.ipynb) in Google Colab to export `metadata/` + `pilot_summary.parquet` into `%LOCALAPPDATA%\codeguard-ai\data\defects4j\`.
+- **Active (`T-008b` Stage 2):** User to run `benchmark/colab/defects4j_trace_extractor.ipynb` in Colab (using already-initialized `/content/defects4j` if session is still alive) to export `Csv`/`Codec`/`Time`/`Cli`/`Lang` bug traces, fixing commit diffs, pre-fix test checks, and Ant JUnit test durations `D(t)`.
 
 ## 4. Important Files & Locations
 - Local FlakeFlagger CSVs: `%LOCALAPPDATA%\codeguard-ai\data\flakeflagger\{processed_data.csv,test_results.csv,test_features.csv,Project_Info.csv}`

@@ -2,6 +2,15 @@
 
 This document records verified engineering implementation work, tests run, and technical notes per module.
 
+## 2026-12-20 — `benchmark/defects4j/` Metadata Loader & Phase-2 Colab Extractor (`T-008b` Stage 1)
+
+- **Implemented Files:**
+  - `benchmark/defects4j/loader.py`: Strict `data_dir` / `DATA_DIR` loader parsing all `17` Defects4J metadata CSVs (`854` bugs, chronological UTC timestamp sorting, semicolon-split `modified_classes_list`) plus `pilot_summary.parquet`.
+  - `benchmark/tests/test_defects4j_loader.py`: Unit tests verifying chronological ordering and schema/file validation errors.
+  - `benchmark/colab/defects4j_trace_extractor.ipynb`: Phase-2 Colab extractor for `Csv`, `Codec`, `Time`, `Cli`, `Lang` (exports `tests.relevant`/`tests.trigger`, minimized `.src.patch`, `{fix_sha}~1..{fix_sha}` diff, pre-fix trigger existence check, historical commit pool from `min(bug.id)`, and JUnit per-class durations via `D4J_DEBUG=1`).
+
+---
+
 ## 2026-12-20 — `ml/common/`, `benchmark/flakeflagger/`, `ml/test_reliability/` & `EXP-Q-001` (`T-008a`)
 
 - **Implemented Files:**
