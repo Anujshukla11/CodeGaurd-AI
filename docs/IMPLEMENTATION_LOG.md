@@ -2,6 +2,17 @@
 
 This document records verified engineering implementation work, tests run, and technical notes per module.
 
+## 2026-12-20 — `benchmark/evaluation/`, `ml/change_risk/` & `ml/test_ranking/`
+
+- **Implemented Files:**
+  - `benchmark/evaluation/ranking_metrics.py`: `apfd`, `apfd_c` (cost-cognizant), `recall_at_budget` (10%/25%/50%), `time_to_first_fault`, `ndcg_at_k`, and `wasted_flaky_failures_before_first_fault`.
+  - `benchmark/evaluation/flakiness_simulator.py`: Controlled semi-synthetic flakiness injector (`is_simulated=True`) preserving true faults and sampling empirical rates.
+  - `ml/change_risk/features.py` & `pipeline.py`: Leak-free diff & strict past-only history features (`t < committed_ts` across timestamp groups) + chronological (`max_tr < min_te`) and cross-project `GroupKFold` risk pipelines (`churn_heuristic`, `logistic_regression`, `random_forest`, `hist_gbdt`).
+  - `ml/test_ranking/ranker.py`: Uniform prioritization baselines & ablations (`random`, `cost_only`, `history_only`, `relevance_only`, `coverage_only`, `risk_relevance_cost`, `reliability_relevance_cost`, `conceptual_heuristic`, `cost_unaware_joint`, `weighted_power`) plus `LearnedTestRanker`.
+  - Added 8 unit tests across `benchmark/tests/test_ranking_metrics_and_simulator.py`, `ml/tests/test_change_risk.py`, and `ml/tests/test_test_ranking.py`.
+
+---
+
 ## 2026-12-20 — `benchmark/defects4j/` Metadata Loader & Phase-2 Colab Extractor (`T-008b` Stage 1)
 
 - **Implemented Files:**

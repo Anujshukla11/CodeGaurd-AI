@@ -8,9 +8,9 @@
 
 ## Component Status Summary
 
-- **Completed:** Foundation (`M1`), `repository_analyzer/` (`T-007`), `ml/common/`, `benchmark/flakeflagger/`, `ml/test_reliability/` (`EXP-Q-001`), and `benchmark/defects4j/` metadata loader (`854` bugs across `17` projects).
-- **In Progress (`T-008b`):** Phase-2 Colab trace/diff/duration extraction (`benchmark/colab/defects4j_trace_extractor.ipynb`) for Change-Risk `R(c)` and Prioritisation `P(t, c)`.
-- **Not Started:** `ml/change_risk/`, `ml/test_ranking/`, `ml/failure_analysis/`, `ml/explainability/`, `backend/`, `frontend/`, `github_action/`.
+- **Completed:** Foundation (`M1`), `repository_analyzer/` (`T-007`), `ml/common/`, `benchmark/flakeflagger/`, `ml/test_reliability/` (`EXP-Q-001`), `benchmark/defects4j/` metadata loader (`854` bugs), `benchmark/evaluation/`, `ml/change_risk/`, and `ml/test_ranking/` engines + unit tests.
+- **In Progress (`T-008b`):** User running Cell 4 of self-contained [defects4j_trace_extractor.ipynb](../benchmark/colab/defects4j_trace_extractor.ipynb) in Colab (`traces/*.parquet` for `Csv`, `Codec`, `Time`, `Cli`, `Lang`).
+- **Not Started:** `ml/failure_analysis/`, `ml/explainability/`, `backend/`, `frontend/`, `github_action/`.
 - **Active Blockers:** None.
 
 See [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md), [MODULE_STATUS.md](MODULE_STATUS.md), and [NEXT_STEPS.md](NEXT_STEPS.md).

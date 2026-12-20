@@ -80,3 +80,4 @@ def test_load_defects4j_validation_errors(tmp_path: Path) -> None:
 
     with pytest.raises(FileNotFoundError):
         load_pilot_summary(data_dir=tmp_path)
+

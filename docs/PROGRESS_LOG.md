@@ -4,6 +4,17 @@ Chronological development history across meaningful work sessions.
 
 ---
 
+## Session 7 — 2026-12-20
+
+- **Objective:** Implement `benchmark/evaluation/`, `ml/change_risk/`, and `ml/test_ranking/` locally in parallel while user runs Cell 4 of `defects4j_trace_extractor.ipynb` in Colab.
+- **Work Completed:**
+  - Updated `defects4j_trace_extractor.ipynb` to be self-contained for fresh Colab runtimes.
+  - Implemented `benchmark/evaluation/` (`ranking_metrics.py`, `flakiness_simulator.py`), `ml/change_risk/` (`features.py`, `pipeline.py`), and `ml/test_ranking/` (`ranker.py`), plus 8 unit tests.
+  - Synchronized module and project-memory documentation.
+- **Next Actions:** Ingest user's exported Colab `traces/*.parquet` files and execute `EXP-R` (Change Risk) and `EXP-P` (Prioritisation & Ablations).
+
+---
+
 ## Session 6 — 2026-12-20
 
 - **Objective:** Unpack user's Colab Defects4J exports (`854` metadata rows + `pilot_summary.parquet`), implement `benchmark/defects4j/`, and prepare the Phase-2 trace/duration extractor.
