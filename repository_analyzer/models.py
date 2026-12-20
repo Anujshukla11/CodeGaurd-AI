@@ -67,6 +67,19 @@ class JavaMethod:
     cyclomatic_complexity: int = 1
     calls: tuple[str, ...] = ()
     referenced_types: tuple[str, ...] = ()
+    parameter_types: tuple[str, ...] = ()
+    return_type: str | None = None
+    thrown_types: tuple[str, ...] = ()
+    is_override: bool = False
+    signature: str = ""
+
+    @property
+    def signature_key(self) -> str:
+        """Overload-safe identifier (`pkg.Class.method(Type1,Type2)`)."""
+        if self.signature:
+            cls_qname = self.qualified_name.rsplit(".", 1)[0]
+            return f"{cls_qname}.{self.signature}"
+        return self.qualified_name
 
 
 @dataclass(frozen=True)
@@ -83,6 +96,7 @@ class JavaClass:
     interfaces: tuple[str, ...] = ()
     is_test_class: bool = False
     methods: tuple[JavaMethod, ...] = ()
+    field_types: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -108,6 +122,15 @@ class ChangedMethodRecord:
     overlapping_added_lines: int = 0
     overlapping_deleted_lines: int = 0
     cyclomatic_complexity: int = 1
+    signature: str = ""
+
+    @property
+    def signature_key(self) -> str:
+        """Overload-safe identifier (`pkg.Class.method(Type1,Type2)`)."""
+        if self.signature:
+            cls_qname = self.qualified_name.rsplit(".", 1)[0]
+            return f"{cls_qname}.{self.signature}"
+        return self.qualified_name
 
 
 @dataclass(frozen=True)

@@ -4,12 +4,24 @@ from __future__ import annotations
 
 from collections import deque
 import logging
+import re
 
 import networkx as nx
 
 from repository_analyzer.models import JavaClass, JavaFileInfo
 
 logger = logging.getLogger(__name__)
+
+_PROVENANCE_RANK: dict[str, int] = {
+    "package_wildcard": 1,
+    "inferred_heuristic": 2,
+    "syntax_direct": 3,
+}
+
+_PRIMITIVE_TOKENS = frozenset(
+    {"boolean", "byte", "short", "int", "long", "float", "double", "char", "void"}
+)
+_TYPE_TOKEN_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_.]*")
 
 # Common Object / collection method names excluded from unlinked heuristic call matching
 # to prevent spurious edges across unrelated classes.
@@ -78,31 +90,69 @@ def _resolve_target_class(
     return []
 
 
+def _split_type_tokens(type_expr: str | None) -> list[str]:
+    """Extract candidate non-primitive Java type tokens from a type string (incl. generics)."""
+    if not type_expr:
+        return []
+    return [tok for tok in _TYPE_TOKEN_RE.findall(type_expr) if tok not in _PRIMITIVE_TOKENS]
+
+
 def _add_typed_edge(
     graph: nx.DiGraph,
     src: str,
     dst: str,
     edge_type: str,
     weight: float,
+    provenance: str = "syntax_direct",
 ) -> None:
-    """Add or enrich a directed dependency edge src -> dst."""
+    """Add or enrich a directed dependency edge `src -> dst` with provenance tracking.
+
+    Provenance values:
+    - `"syntax_direct"`: explicit import, extends/implements, field/param/return/throws
+      type, instantiation, receiver-resolved call, or `@Override` match.
+    - `"inferred_heuristic"`: unqualified call-name match or unannotated override match.
+    - `"package_wildcard"`: wildcard `import pkg.*;` expansion (excluded by default).
+    """
     if src == dst:
         return
+    if provenance not in _PROVENANCE_RANK:
+        raise ValueError(f"Unknown edge provenance: '{provenance}'")
+
     if graph.has_edge(src, dst):
         data = graph[src][dst]
         types = set(data.get("edge_types", ()))
         types.add(edge_type)
         data["edge_types"] = tuple(sorted(types))
+        provs = set(data.get("provenances", ()))
+        provs.add(provenance)
+        data["provenances"] = tuple(sorted(provs, key=lambda p: -_PROVENANCE_RANK[p]))
+        data["provenance"] = data["provenances"][0]
         data["weight"] = max(float(data.get("weight", 0.0)), weight)
     else:
-        graph.add_edge(src, dst, edge_types=(edge_type,), weight=weight)
+        graph.add_edge(
+            src,
+            dst,
+            edge_types=(edge_type,),
+            provenance=provenance,
+            provenances=(provenance,),
+            weight=weight,
+        )
 
 
-def build_dependency_graph(parsed_files: list[JavaFileInfo]) -> nx.DiGraph:
-    """Construct a directed class-dependency graph across parsed Java files.
+def build_dependency_graph(
+    parsed_files: list[JavaFileInfo],
+    include_wildcard_imports: bool = False,
+) -> nx.DiGraph:
+    """Construct a directed, provenance-tagged class-dependency graph across parsed Java files.
 
-    An edge `A -> B` means class `A` depends on class `B` via imports, inheritance,
-    type instantiation, or static method call heuristics.
+    An edge `A -> B` means class `A` depends on class `B` via structural contracts
+    (imports, inheritance, overrides, field/parameter/return/throws types, instantiation)
+    or heuristic method-call matches.
+
+    Args:
+        parsed_files: Parsed Java file AST records.
+        include_wildcard_imports: When False (default), `import pkg.*;` is still used for
+            type resolution without adding dense `imports_pkg` clique edges across packages.
     """
     graph = nx.DiGraph()
 
@@ -135,66 +185,151 @@ def build_dependency_graph(parsed_files: list[JavaFileInfo]) -> nx.DiGraph:
     for qname, cls in by_qualified.items():
         f_info = file_by_class[qname]
         imported_or_pkg_targets: set[str] = set()
+        resolved_supertypes: set[str] = set()
+        own_method_names = {m.name for m in cls.methods}
 
-        # 1. Explicit and wildcard imports
+        # 1. Explicit imports (and optional wildcard imports — disabled by default to avoid cliques)
         for imp in f_info.imports:
             if imp.endswith(".*"):
                 pkg = imp[:-2]
                 for target in by_package.get(pkg, ()):
                     imported_or_pkg_targets.add(target.qualified_name)
-                    _add_typed_edge(graph, qname, target.qualified_name, "imports_pkg", 0.6)
+                    if include_wildcard_imports:
+                        _add_typed_edge(
+                            graph,
+                            qname,
+                            target.qualified_name,
+                            "imports_pkg",
+                            0.35,
+                            provenance="package_wildcard",
+                        )
             elif imp in by_qualified:
                 imported_or_pkg_targets.add(imp)
-                _add_typed_edge(graph, qname, imp, "imports", 0.85)
+                _add_typed_edge(graph, qname, imp, "imports", 0.85, provenance="syntax_direct")
             else:
-                # Static method import (e.g. pkg.ClassName.helperMethod)
                 parent_cls = imp.rsplit(".", 1)[0] if "." in imp else ""
                 if parent_cls in by_qualified:
                     imported_or_pkg_targets.add(parent_cls)
-                    _add_typed_edge(graph, qname, parent_cls, "imports_static", 0.85)
+                    _add_typed_edge(
+                        graph, qname, parent_cls, "imports_static", 0.85, provenance="syntax_direct"
+                    )
 
         for peer in by_package.get(cls.package, ()):
             if peer.qualified_name != qname:
                 imported_or_pkg_targets.add(peer.qualified_name)
 
-        # 2. Inheritance edges
+        # 2. Inheritance & interface contract edges
         if cls.superclass:
             for target_qname in _resolve_target_class(
                 cls.superclass, f_info, by_qualified, by_package, by_simple
             ):
                 imported_or_pkg_targets.add(target_qname)
-                _add_typed_edge(graph, qname, target_qname, "extends", 1.0)
+                resolved_supertypes.add(target_qname)
+                _add_typed_edge(graph, qname, target_qname, "extends", 1.0, provenance="syntax_direct")
 
         for iface in cls.interfaces:
             for target_qname in _resolve_target_class(
                 iface, f_info, by_qualified, by_package, by_simple
             ):
                 imported_or_pkg_targets.add(target_qname)
-                _add_typed_edge(graph, qname, target_qname, "implements", 0.95)
+                resolved_supertypes.add(target_qname)
+                _add_typed_edge(
+                    graph, qname, target_qname, "implements", 0.95, provenance="syntax_direct"
+                )
 
-        # 3. Instantiation & heuristic call edges
+        # 3. Structural field-type edges
+        for ftype in cls.field_types:
+            for target_qname in _resolve_target_class(
+                ftype, f_info, by_qualified, by_package, by_simple
+            ):
+                imported_or_pkg_targets.add(target_qname)
+                _add_typed_edge(
+                    graph, qname, target_qname, "field_type", 0.95, provenance="syntax_direct"
+                )
+
+        # Pre-index supertype method (name, arity) for override edge detection
+        super_method_sigs: dict[tuple[str, int], list[str]] = {}
+        for sup_qname in resolved_supertypes:
+            sup_cls = by_qualified.get(sup_qname)
+            if sup_cls is None:
+                continue
+            for sm in sup_cls.methods:
+                if not sm.is_constructor:
+                    super_method_sigs.setdefault((sm.name, sm.parameters_count), []).append(sup_qname)
+
+        # 4. Method signature types, overrides, instantiations, and calls
         for method in cls.methods:
+            if not method.is_constructor:
+                matched_supers = super_method_sigs.get((method.name, method.parameters_count), [])
+                if matched_supers:
+                    ov_prov = "syntax_direct" if method.is_override else "inferred_heuristic"
+                    for sup_qname in matched_supers:
+                        _add_typed_edge(graph, qname, sup_qname, "overrides", 0.95, provenance=ov_prov)
+
+            for ptype in method.parameter_types:
+                for tok in _split_type_tokens(ptype):
+                    for target_qname in _resolve_target_class(
+                        tok, f_info, by_qualified, by_package, by_simple
+                    ):
+                        imported_or_pkg_targets.add(target_qname)
+                        _add_typed_edge(
+                            graph, qname, target_qname, "param_type", 0.9, provenance="syntax_direct"
+                        )
+
+            for tok in _split_type_tokens(method.return_type):
+                for target_qname in _resolve_target_class(
+                    tok, f_info, by_qualified, by_package, by_simple
+                ):
+                    imported_or_pkg_targets.add(target_qname)
+                    _add_typed_edge(
+                        graph, qname, target_qname, "return_type", 0.85, provenance="syntax_direct"
+                    )
+
+            for ttype in method.thrown_types:
+                for target_qname in _resolve_target_class(
+                    ttype, f_info, by_qualified, by_package, by_simple
+                ):
+                    imported_or_pkg_targets.add(target_qname)
+                    _add_typed_edge(
+                        graph, qname, target_qname, "throws_type", 0.8, provenance="syntax_direct"
+                    )
+
             for tname in method.referenced_types:
                 for target_qname in _resolve_target_class(
                     tname, f_info, by_qualified, by_package, by_simple
                 ):
                     imported_or_pkg_targets.add(target_qname)
-                    _add_typed_edge(graph, qname, target_qname, "instantiates", 0.9)
+                    _add_typed_edge(
+                        graph, qname, target_qname, "instantiates", 0.9, provenance="syntax_direct"
+                    )
 
             for call in method.calls:
+                direct_receiver_hit = False
                 if "." in call:
                     recv, mname = call.split(".", 1)
-                    for target_qname in _resolve_target_class(
+                    resolved_recv = _resolve_target_class(
                         recv, f_info, by_qualified, by_package, by_simple
-                    ):
-                        _add_typed_edge(graph, qname, target_qname, "calls", 0.95)
+                    )
+                    if resolved_recv:
+                        direct_receiver_hit = True
+                        for target_qname in resolved_recv:
+                            _add_typed_edge(
+                                graph, qname, target_qname, "calls", 0.95, provenance="syntax_direct"
+                            )
                 else:
                     mname = call
-                if mname in _GENERIC_METHOD_NAMES:
+                if direct_receiver_hit or mname in _GENERIC_METHOD_NAMES or mname in own_method_names:
                     continue
                 for candidate in method_to_classes.get(mname, ()):
                     if candidate.qualified_name in imported_or_pkg_targets:
-                        _add_typed_edge(graph, qname, candidate.qualified_name, "calls", 0.9)
+                        _add_typed_edge(
+                            graph,
+                            qname,
+                            candidate.qualified_name,
+                            "calls",
+                            0.75,
+                            provenance="inferred_heuristic",
+                        )
 
     return graph
 
@@ -203,11 +338,14 @@ def compute_impact_distances(
     graph: nx.DiGraph,
     changed_classes: set[str] | list[str],
     max_hops: int = 4,
+    include_wildcard_edges: bool = False,
+    include_inferred_edges: bool = True,
 ) -> dict[str, int]:
     """Compute shortest reverse-dependency hop distance from changed_classes to impacted nodes.
 
     Distance 0 denotes a changed class itself; distance 1 denotes a class that
-    directly depends on a changed class, etc.
+    directly depends on a changed class, etc. Package-wildcard-only edges are ignored
+    by default to prevent spurious package-wide cliques.
     """
     distances: dict[str, int] = {}
     queue: deque[tuple[str, int]] = deque()
@@ -221,11 +359,17 @@ def compute_impact_distances(
         current, dist = queue.popleft()
         if dist >= max_hops:
             continue
-        # Reverse edges: find nodes `dependent` that depend on `current`
         for dependent in graph.predecessors(current):
-            if dependent not in distances:
-                distances[dependent] = dist + 1
-                queue.append((dependent, dist + 1))
+            if dependent in distances:
+                continue
+            edge_data = graph[dependent][current]
+            prov = edge_data.get("provenance", "syntax_direct")
+            if prov == "package_wildcard" and not include_wildcard_edges:
+                continue
+            if prov == "inferred_heuristic" and not include_inferred_edges:
+                continue
+            distances[dependent] = dist + 1
+            queue.append((dependent, dist + 1))
 
     return distances
 
@@ -239,3 +383,4 @@ def graph_stats(graph: nx.DiGraph) -> dict[str, int]:
         "num_test_classes": test_nodes,
         "num_prod_classes": graph.number_of_nodes() - test_nodes,
     }
+

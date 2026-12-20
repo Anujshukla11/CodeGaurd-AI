@@ -158,3 +158,59 @@ public class Svc {
     assert reasons["p.Svc.toDelete"] == "deleted"
     assert reasons["p.BrandNew.run"] == "added"
     assert "p.Svc.keep" not in reasons
+
+
+def test_parse_fields_signatures_overloads_throws_and_override() -> None:
+    src = """package com.auth;
+
+public class AuthController {
+    private AuthService authService;
+    private List<SessionToken> tokens;
+
+    @Override
+    public SessionToken verify(User u) throws AuthException {
+        return authService.check(u);
+    }
+
+    public SessionToken verify(String rawToken) {
+        return null;
+    }
+}
+"""
+    info = parse_java_source(src, "src/main/java/com/auth/AuthController.java")
+    cls = info.classes[0]
+    assert "AuthService" in cls.field_types
+    assert "List" in cls.field_types
+    assert "SessionToken" in cls.field_types
+
+    sigs = {m.signature_key: m for m in cls.methods}
+    assert "com.auth.AuthController.verify(User)" in sigs
+    assert "com.auth.AuthController.verify(String)" in sigs
+    assert sigs["com.auth.AuthController.verify(User)"].return_type == "SessionToken"
+    assert sigs["com.auth.AuthController.verify(User)"].thrown_types == ("AuthException",)
+    assert sigs["com.auth.AuthController.verify(User)"].is_override is True
+    assert sigs["com.auth.AuthController.verify(String)"].is_override is False
+
+    # Verify map_diff_to_methods preserves both modified overloads independently
+    diff_text = "\n".join(
+        [
+            "diff --git a/src/main/java/com/auth/AuthController.java b/src/main/java/com/auth/AuthController.java",
+            "--- a/src/main/java/com/auth/AuthController.java",
+            "+++ b/src/main/java/com/auth/AuthController.java",
+            "@@ -8 +8 @@",
+            "-        return authService.check(u);",
+            "+        return authService.check(u);",
+            "@@ -12 +12 @@",
+            "-        return null;",
+            "+        return null;",
+        ]
+    )
+    changed_methods = map_diff_to_methods(
+        parse_unified_diff(diff_text),
+        {"src/main/java/com/auth/AuthController.java": info},
+    )
+    changed_keys = {cm.signature_key for cm in changed_methods}
+    assert changed_keys == {
+        "com.auth.AuthController.verify(User)",
+        "com.auth.AuthController.verify(String)",
+    }

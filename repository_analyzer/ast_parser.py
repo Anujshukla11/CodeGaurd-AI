@@ -74,6 +74,11 @@ def _extract_annotations(source: bytes, method_node: tree_sitter.Node) -> tuple[
     return tuple(annotations)
 
 
+_PRIMITIVE_TYPES = frozenset(
+    {"boolean", "byte", "short", "int", "long", "float", "double", "char", "void"}
+)
+
+
 def _count_parameters(method_node: tree_sitter.Node) -> int:
     """Count declared formal parameters on a method or constructor."""
     params = method_node.child_by_field_name("parameters")
@@ -82,6 +87,90 @@ def _count_parameters(method_node: tree_sitter.Node) -> int:
     return sum(
         1 for child in params.children if child.type in ("formal_parameter", "spread_parameter")
     )
+
+
+def _extract_referenced_types_from_type_node(
+    source: bytes,
+    type_node: tree_sitter.Node | None,
+) -> tuple[str, ...]:
+    """Extract non-primitive Java type names (including generic arguments) from a type AST node."""
+    if type_node is None:
+        return ()
+    found: list[str] = []
+    seen: set[str] = set()
+    stack = [type_node]
+    while stack:
+        cur = stack.pop()
+        if cur.type in ("type_identifier", "scoped_type_identifier"):
+            raw_t = _node_text(source, cur).split("<", 1)[0].strip()
+            if raw_t and raw_t not in _PRIMITIVE_TYPES and raw_t not in seen:
+                seen.add(raw_t)
+                found.append(raw_t)
+            # Do not descend into scoped_type_identifier pieces (already captured full name)
+            if cur.type == "scoped_type_identifier":
+                continue
+        stack.extend(reversed(cur.children))
+    return tuple(found)
+
+
+def _normalize_param_type_text(source: bytes, param_node: tree_sitter.Node) -> str:
+    """Extract compact normalized parameter type string for overload disambiguation."""
+    type_node = param_node.child_by_field_name("type")
+    if type_node is None:
+        for child in param_node.children:
+            if child.is_named and child.type not in ("modifiers", "identifier", "dimensions"):
+                type_node = child
+                break
+    text = _node_text(source, type_node).replace(" ", "").replace("\n", "")
+    # Include varargs ellipsis (`...`) when spread_parameter
+    if param_node.type == "spread_parameter":
+        text = text.rstrip(".") + "..."
+    return text or "?"
+
+
+def _extract_method_signature_info(
+    source: bytes,
+    method_node: tree_sitter.Node,
+    method_name: str,
+) -> tuple[tuple[str, ...], str | None, tuple[str, ...], str]:
+    """Extract parameter types, return type, thrown types, and overload signature string."""
+    param_types: list[str] = []
+    params_node = method_node.child_by_field_name("parameters")
+    if params_node is not None:
+        for child in params_node.children:
+            if child.type in ("formal_parameter", "spread_parameter"):
+                param_types.append(_normalize_param_type_text(source, child))
+
+    return_type_node = method_node.child_by_field_name("type")
+    return_type = _node_text(source, return_type_node).strip() if return_type_node is not None else None
+
+    thrown_types: list[str] = []
+    seen_thrown: set[str] = set()
+    for child in method_node.children:
+        if child.type == "throws":
+            for t_name in _extract_referenced_types_from_type_node(source, child):
+                if t_name not in seen_thrown:
+                    seen_thrown.add(t_name)
+                    thrown_types.append(t_name)
+
+    signature = f"{method_name}({','.join(param_types)})"
+    return tuple(param_types), return_type, tuple(thrown_types), signature
+
+
+def _extract_field_types(source: bytes, body_node: tree_sitter.Node | None) -> tuple[str, ...]:
+    """Extract non-primitive field declaration type names from a Java class/record body."""
+    if body_node is None:
+        return ()
+    types: list[str] = []
+    seen: set[str] = set()
+    for member in body_node.children:
+        if member.type == "field_declaration":
+            type_node = member.child_by_field_name("type")
+            for tname in _extract_referenced_types_from_type_node(source, type_node):
+                if tname not in seen:
+                    seen.add(tname)
+                    types.append(tname)
+    return tuple(types)
 
 
 def _analyze_method_body(
@@ -222,6 +311,7 @@ class JavaAstParser:
 
         body = node.child_by_field_name("body")
         methods: list[JavaMethod] = []
+        field_types = _extract_field_types(raw, body)
 
         if body is not None:
             for member in body.children:
@@ -230,6 +320,7 @@ class JavaAstParser:
                     method_name = _node_text(raw, m_name_node) or simple_name
                     annotations = _extract_annotations(raw, member)
                     is_ctor = member.type == "constructor_declaration"
+                    is_override = any(ann.split(".")[-1] == "Override" for ann in annotations)
                     is_junit3_test = (
                         superclass is not None
                         and superclass.endswith("TestCase")
@@ -238,9 +329,28 @@ class JavaAstParser:
                     is_test = any(
                         ann.split(".")[-1] in _TEST_ANNOTATIONS for ann in annotations
                     ) or is_junit3_test
-                    complexity, calls, ref_types = _analyze_method_body(
+                    param_types, ret_type, thrown_types, sig = _extract_method_signature_info(
+                        raw, member, method_name
+                    )
+                    complexity, calls, body_ref_types = _analyze_method_body(
                         raw, member.child_by_field_name("body")
                     )
+                    # Collect non-primitive types from signature alongside body `new` instantiations
+                    combined_refs: list[str] = list(body_ref_types)
+                    seen_refs = set(combined_refs)
+                    params_node = member.child_by_field_name("parameters")
+                    for extra_node in (params_node, member.child_by_field_name("type")):
+                        if extra_node is None:
+                            continue
+                        for tname in _extract_referenced_types_from_type_node(raw, extra_node):
+                            if tname not in seen_refs:
+                                seen_refs.add(tname)
+                                combined_refs.append(tname)
+                    for tname in thrown_types:
+                        if tname not in seen_refs:
+                            seen_refs.add(tname)
+                            combined_refs.append(tname)
+
                     methods.append(
                         JavaMethod(
                             name=method_name,
@@ -254,7 +364,12 @@ class JavaAstParser:
                             parameters_count=_count_parameters(member),
                             cyclomatic_complexity=complexity,
                             calls=calls,
-                            referenced_types=ref_types,
+                            referenced_types=tuple(combined_refs),
+                            parameter_types=param_types,
+                            return_type=ret_type,
+                            thrown_types=thrown_types,
+                            is_override=is_override,
+                            signature=sig,
                         )
                     )
                 elif member.type in _TYPE_DECLARATION_KINDS:
@@ -277,6 +392,7 @@ class JavaAstParser:
                 interfaces=interfaces,
                 is_test_class=is_test_class,
                 methods=tuple(methods),
+                field_types=field_types,
             )
         )
 
@@ -330,7 +446,7 @@ def map_diff_to_methods(
         if cf.change_type == "A" and head_info is not None:
             for cls in head_info.classes:
                 for method in cls.methods:
-                    key = (cf.path, method.qualified_name, "added")
+                    key = (cf.path, method.signature_key, "added")
                     if key not in seen_keys:
                         seen_keys.add(key)
                         records.append(
@@ -343,6 +459,7 @@ def map_diff_to_methods(
                                 overlapping_added_lines=method.end_line - method.start_line + 1,
                                 overlapping_deleted_lines=0,
                                 cyclomatic_complexity=method.cyclomatic_complexity,
+                                signature=method.signature,
                             )
                         )
             continue
@@ -350,7 +467,7 @@ def map_diff_to_methods(
         if cf.change_type == "D" and base_info is not None:
             for cls in base_info.classes:
                 for method in cls.methods:
-                    key = (cf.path, method.qualified_name, "deleted")
+                    key = (cf.path, method.signature_key, "deleted")
                     if key not in seen_keys:
                         seen_keys.add(key)
                         records.append(
@@ -363,12 +480,13 @@ def map_diff_to_methods(
                                 overlapping_added_lines=0,
                                 overlapping_deleted_lines=method.end_line - method.start_line + 1,
                                 cyclomatic_complexity=method.cyclomatic_complexity,
+                                signature=method.signature,
                             )
                         )
             continue
 
         # Modified or renamed file: match hunks against head AST first, fallback to base AST for deletions
-        head_matched_names: set[str] = set()
+        head_matched_keys: set[str] = set()
         if head_info is not None:
             for cls in head_info.classes:
                 for method in cls.methods:
@@ -387,8 +505,8 @@ def map_diff_to_methods(
                             matched = True
                             dels += len(hunk.deleted_lines)
                     if matched:
-                        head_matched_names.add(method.qualified_name)
-                        key = (cf.path, method.qualified_name, "modified")
+                        head_matched_keys.add(method.signature_key)
+                        key = (cf.path, method.signature_key, "modified")
                         if key not in seen_keys:
                             seen_keys.add(key)
                             records.append(
@@ -401,17 +519,18 @@ def map_diff_to_methods(
                                     overlapping_added_lines=adds,
                                     overlapping_deleted_lines=dels,
                                     cyclomatic_complexity=method.cyclomatic_complexity,
+                                    signature=method.signature,
                                 )
                             )
 
         if base_info is not None:
             for cls in base_info.classes:
                 for method in cls.methods:
-                    if method.qualified_name in head_matched_names:
+                    if method.signature_key in head_matched_keys:
                         continue
-                    # Check if method was removed completely in head or deleted hunk touched old method
+                    # Check if method overload was removed completely in head
                     still_exists = head_info is not None and any(
-                        hm.qualified_name == method.qualified_name
+                        hm.signature_key == method.signature_key
                         for hc in head_info.classes
                         for hm in hc.methods
                     )
@@ -421,7 +540,7 @@ def map_diff_to_methods(
                     for hunk in cf.hunks:
                         old_r = hunk.old_line_range
                         if old_r is not None and _ranges_overlap(m_range, old_r):
-                            key = (cf.path, method.qualified_name, "deleted")
+                            key = (cf.path, method.signature_key, "deleted")
                             if key not in seen_keys:
                                 seen_keys.add(key)
                                 records.append(
@@ -434,8 +553,10 @@ def map_diff_to_methods(
                                         overlapping_added_lines=0,
                                         overlapping_deleted_lines=len(hunk.deleted_lines),
                                         cyclomatic_complexity=method.cyclomatic_complexity,
+                                        signature=method.signature,
                                     )
                                 )
                             break
 
     return records
+

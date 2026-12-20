@@ -176,3 +176,54 @@ def test_end_to_end_analyze_change_and_map_tests_on_git_repo(tmp_path: Path) -> 
     assert "com.demo.Calculator.divide" in ranked[0].matched_changed_methods
     assert ranked[1].test_name == "com.demo.StringUtilTest.testTrim"
     assert ranked[1].static_score == 0.0
+
+
+def test_typed_contract_edges_override_provenance_and_no_wildcard_clique() -> None:
+    files = [
+        parse_java_source(
+            "package com.auth;\npublic interface AuthProvider {\n  boolean authenticate(String user);\n}\n",
+            "src/main/java/com/auth/AuthProvider.java",
+        ),
+        parse_java_source(
+            "package com.auth;\npublic class AuthException extends RuntimeException {}\n",
+            "src/main/java/com/auth/AuthException.java",
+        ),
+        parse_java_source(
+            "package com.auth;\npublic class JwtAuthProvider implements AuthProvider {\n  @Override public boolean authenticate(String user) { return true; }\n  private void helper() {}\n}\n",
+            "src/main/java/com/auth/JwtAuthProvider.java",
+        ),
+        parse_java_source(
+            "package com.auth;\npublic class SessionManager {\n  private AuthProvider provider;\n  public boolean validate(AuthProvider p) throws AuthException { helper(); return true; }\n  private void helper() {}\n}\n",
+            "src/main/java/com/auth/SessionManager.java",
+        ),
+        parse_java_source(
+            "package com.api;\nimport com.auth.*;\npublic class HealthController {\n  public String ping() { return \"ok\"; }\n}\n",
+            "src/main/java/com/api/HealthController.java",
+        ),
+    ]
+
+    # Default graph: NO wildcard clique edges (`imports_pkg`), rich contract edges with provenance
+    g = build_dependency_graph(files)
+    assert not g.has_edge("com.api.HealthController", "com.auth.AuthProvider")
+    assert "overrides" in g["com.auth.JwtAuthProvider"]["com.auth.AuthProvider"]["edge_types"]
+    assert g["com.auth.JwtAuthProvider"]["com.auth.AuthProvider"]["provenance"] == "syntax_direct"
+
+    sm_to_ap = g["com.auth.SessionManager"]["com.auth.AuthProvider"]
+    assert "field_type" in sm_to_ap["edge_types"]
+    assert "param_type" in sm_to_ap["edge_types"]
+    assert sm_to_ap["provenance"] == "syntax_direct"
+
+    assert "throws_type" in g["com.auth.SessionManager"]["com.auth.AuthException"]["edge_types"]
+    # SessionManager calling its own helper() must NOT falsely link to JwtAuthProvider.helper()
+    assert not g.has_edge("com.auth.SessionManager", "com.auth.JwtAuthProvider")
+
+    # Wildcard opt-in graph records `package_wildcard`, yet default impact BFS ignores it
+    gw = build_dependency_graph(files, include_wildcard_imports=True)
+    assert gw["com.api.HealthController"]["com.auth.AuthProvider"]["provenance"] == "package_wildcard"
+    d_default = compute_impact_distances(gw, {"com.auth.AuthProvider"}, max_hops=3)
+    assert "com.auth.SessionManager" in d_default
+    assert "com.auth.JwtAuthProvider" in d_default
+    assert "com.api.HealthController" not in d_default
+    d_wild = compute_impact_distances(gw, {"com.auth.AuthProvider"}, max_hops=3, include_wildcard_edges=True)
+    assert "com.api.HealthController" in d_wild
+
