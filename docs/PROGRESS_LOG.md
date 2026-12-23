@@ -4,6 +4,30 @@ Chronological development history across meaningful work sessions.
 
 ---
 
+## Session 13 — 2026-12-23 (`D-010` Approved & `T-020` Completed)
+
+- **Objective:** Implement adjusted `T-020` (`D-010 Option 2` with qualifications): field-variable→type receiver mapping in `repository_analyzer/` plus lean `architecture_intelligence/` foundation with separated layers, configurable `max_hops`, prod-only metrics, and 3 distinct risk models.
+- **Work Completed:**
+  - Enhanced `repository_analyzer/{models.py,ast_parser.py,dependency_graph.py}` with `field_type_map`, `this.<field>.m()`, bare `<field>.m()`, `super.m()`, and Pass-1/Pass-2 call resolution preventing duplicate-bare heuristic collisions. Added regression test in `repository_analyzer/tests/test_dependency_graph_and_mapper.py`.
+  - Built `architecture_intelligence/{__init__.py,graph_builder.py,graph_metrics.py,impact_and_risk.py}` + `architecture_intelligence/tests/test_architecture_intelligence.py` reusing `repository_analyzer/` entities directly. Kept `co_change_graph` strictly separate (`< cutoff_ts`, bulk skip), downgraded overload ambiguity honestly to `inferred_heuristic`, added configurable `max_hops` (default `2`, tested `1..4`), prod-only `Ca`/`Ce`/Instability/`PageRank`/`Betweenness` + `call_cohesion_proxy`, and 3 strictly distinct risk dataclasses (`ComponentRisk`, `ChangeRisk`, `PropagationRisk`).
+  - Added `architecture_intelligence/tests` to `pyproject.toml` `testpaths` and caught a test-fixture package typo (`com.app.web.AuthServiceTest`).
+  - Reconciled docs (`TASKS.md`, `MODULE_STATUS.md`, `TESTING.md`, `PROJECT_STATUS.md`, `HANDOFF.md`, `NEXT_STEPS.md`, `IMPLEMENTATION_LOG.md`, `CHANGELOG.md`, `KNOWN_LIMITATIONS.md`, `README.md`).
+- **Tests Performed:** `pytest -v` -> **`45 passed in 11.97s`** (`0` failures, `0` skipped across all 5 test packages).
+- **Next Actions:** Pause for review after `T-020`; proceed to `T-021` (`EXP-P-003` & `EXP-R-003`), `T-019`, `T-023` (`EXP-F-001`), or optional time-boxed Colab `T-033` (`EXP-CI-001`).
+
+---
+
+## Session 12 — 2026-12-23 (`T-018.1` Research Reassessment)
+
+- **Objective:** Perform forensic root-cause analysis of `EXP-R-002`, `EXP-P-002`, and `EXP-P-SIM-002` before `T-020`; compare alternative methods with verified literature; propose `D-010`. No code, models, or experiment results altered.
+- **Work Completed:**
+  - Verified root causes directly on `prioritization_candidates_v2.parquet` and `szz_commits_v2.parquet`: `44.7%` ties broken by duration (`0.710` vs `0.679` random ties), `Lang` `42.6%` share (`0.908` vs `0.564` non-`Lang`), `125/141` single-trigger bugs, triggers `2.26x` slower median (`0.0385s vs 0.0170s`), `1+log1p(D)` median `1.0169`, `Cli` `312/316` non-triggers jumping to `0.85` under `hybrid_static_cov`, `0` triggers at `dist=3–4` (`1,317` false positives), and `Spearman(total_churn, is_buggy)=+0.4623`.
+  - Verified primary literature (`Da Costa 2017`, `Rosa 2021`, `Ren 2004`, `Gligoric 2015`, `Legunsen 2017`, `Miranda 2018`, `Spieker 2017`, `Bertolino 2020`, `Mattis 2020 RTPTorrent`, `Elbaum 2014`, `Bagherzadeh 2022`).
+  - Created `docs/RESEARCH_REASSESSMENT.md`, logged **proposed** `D-010` in `docs/DECISION_LOG.md`, and updated `TASKS.md`, `PROJECT_STATUS.md`, `HANDOFF.md`, `NEXT_STEPS.md`.
+- **Next Actions:** Await Project Owner decision on `D-010` (and optional `RTPTorrent` Colab extract) before beginning adjusted `T-020`.
+
+---
+
 ## Session 11 — 2026-12-23 (`T-018`)
 
 - **Objective:** Confirm `R(c)` evaluation protocol roles + held-out fold audit (`exp_r_002_fold_audit.json`), resolve `ISS-003` & `ISS-004`, run fair `EXP-P-002` & multi-scenario `[SIMULATED JOINT]` `EXP-P-SIM-002` with paired Wilcoxon/Holm/bootstrap statistics, and pause for review before `T-020`.

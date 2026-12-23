@@ -2,6 +2,20 @@
 
 This document records verified engineering implementation work, tests run, and technical notes per module.
 
+## 2026-12-23 — Receiver Mapping & `architecture_intelligence/` Foundation (`T-020`)
+
+- **Added / Modified Files:**
+  - `repository_analyzer/{models.py,ast_parser.py,dependency_graph.py}`: Added `JavaClass.field_type_map`, `_extract_primary_type_name`, `_extract_field_info`, `_format_call_target` (preserving `this`, `super`, `this.<field>`, `<ident>`), and two-pass call resolution eliminating duplicate-bare heuristic collisions.
+  - `architecture_intelligence/__init__.py`: Clean public exports.
+  - `architecture_intelligence/graph_builder.py`: `ArchitectureGraph` reusing `build_dependency_graph` (`edge_layer`/`edge_layers`/`is_test_edge`), overload-safe `method_call_graph` (downgrading ambiguous overloads to `inferred_heuristic`), prod-only `package_graph`, `test_to_prod_edges`, and separate temporal-cutoff `co_change_graph` (`< cutoff_ts`, bulk skip, `provenance="historical_cochange"`).
+  - `architecture_intelligence/graph_metrics.py`: Prod-only, non-wildcard `ComponentMetrics` (`Ca`, `Ce`, `Instability`, `PageRank`, `Betweenness`, `call_cohesion_proxy`, complexity stats, direct/all test link counts).
+  - `architecture_intelligence/impact_and_risk.py`: Priority-ordered configurable-hop `analyze_change_impact` (default `max_hops=2`, tested `1..4`) returning `ImpactReport` with exact paths, provenance, separate `co_change_candidates`, and `stage1_candidate_tests`; 3 strictly distinct dataclasses (`ComponentRisk`, `ChangeRisk`, `PropagationRisk`) with `missing_inputs` disclosure.
+  - `pyproject.toml`: Added `architecture_intelligence/tests` to `testpaths`.
+  - Tests: added 1 test in `repository_analyzer/tests/test_dependency_graph_and_mapper.py` + 4 tests in `architecture_intelligence/tests/test_architecture_intelligence.py`.
+- **Verification:** `pytest -v` -> **`45 passed in 11.97s`** (`0` failures, `0` skipped); zero new third-party dependencies added.
+
+---
+
 ## 2026-12-23 — Fair Prioritisation, Adversarial Flakiness Sim & Stats (`T-018`)
 
 - **Added / Modified Files:**

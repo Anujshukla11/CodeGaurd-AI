@@ -1,8 +1,16 @@
 # Next Steps
 
-## Paused For `T-018` Review (Do Not Start `T-020` Until Approved)
+## `T-020` Completed (`D-010 Option 2` Approved) — Paused For Next-Phase Review
 
-1. **Review `T-018` Results:** Inspect `EXP-R-002` held-out fold audit (`exp_r_002_fold_audit.json`), `EXP-P-002` matched `static_only` vs `static_plus_coverage` tables, and `EXP-P-SIM-002` `S0`/`S1`/`S2` sensitivity + Holm-adjusted paired tests in [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md) and [EVALUATION_RESULTS.md](EVALUATION_RESULTS.md).
-2. **Next Pending Approval — `T-020` (`CORE-FOUNDATION`, P0):**
-   - Build lean `architecture_intelligence/` reusing `repository_analyzer/` v2 (`T-016`): separated structural/contract/test/`co_change` layers, `Ca`/`Ce`/Instability/centrality metrics, typed propagation paths, and 3 distinct risks (`Component`, `Change`, `Propagation`).
-3. **Subsequent Queue:** `T-019` (`Q(t)` sequential CI updater + `ML_METHODOLOGY.md`) → `T-021` (`RQ5` architecture ablation) → `T-022` (`change_planner/` + `plan-vs-diff`) → `T-023` (`failure_analysis/` + `explainability/`).
+1. **Primary Next Step — `T-021` (`EXP-P-003` & `EXP-R-003`):**
+   - Run hop-limit sweep (`max_hops=1, 2, 3, 4`) reporting trigger recall, non-trigger noise, and candidate-set size.
+   - Evaluate Stage-1 provenance-aware selection + Stage-2 diversity-aware selection vs flat baselines (`relevance_only`, `dampened_joint`, `pointwise_hist_gbdt`) under equal execution budgets.
+   - Test tiered/secondary coverage fusion across all 5 projects (preserving the negative `Cli` case).
+   - Always report 5-project macro averages, `Lang` vs non-`Lang`, and random-tie vs duration-tie sensitivity.
+   - Evaluate architectural metrics (`Ca`, `Ce`, Instability, centrality, `call_cohesion_proxy`) inside `R(c)` (`EXP-R-003`, `RQ5`).
+2. **Parallel / Follow-On Research Tasks:**
+   - **`T-019` (`EXP-Q-002` + `docs/ML_METHODOLOGY.md`)**: cold-start + sequential Beta-Binomial live CI updater.
+   - **`T-023` (`EXP-F-001`, `H4`)**: non-punitive flaky-candidate flagging + selective rerun triage vs punitive `I*Q` demotion.
+3. **Optional Time-Boxed Investigation — `T-033` (`EXP-CI-001`, Colab-Only):**
+   - Inspect `RTPTorrent` (`CC-BY-4.0`, `~5.0 GB` zip on Zenodo — do **not** download locally with `4.57 GB` free on `C:`) on 3–5 Java repos for feasibility; stop cleanly if inadequate.
+4. **Deferred Until After `T-021` Review:** `T-022` (`change_planner/`), `T-024` (`backend/`), `T-025` (`frontend/`), `T-026` (`github_action/`).

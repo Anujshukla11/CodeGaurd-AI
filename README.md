@@ -2,7 +2,7 @@
 
 **An Intelligent Code Change Planning, Risk Analysis, and Regression Testing Platform**
 
-> **Project Status (`2026-12-21`):** **Audit Completed & `M3` In Progress** (`D-001`–`D-009` approved; root [AGENTS.md](AGENTS.md) added). `M1` foundation, `repository_analyzer/` v1 (`T-016` AST/graph fixes underway), and `EXP-Q-001` are verified. Earlier `EXP-R-001` and `EXP-P-001` runs are preserved as **historical preliminary baselines** pending remediation of `ISS-001`–`ISS-004` ([ISSUES.md](docs/ISSUES.md)).
+> **Project Status (`2026-12-23`):** **`M3` In Progress** (`D-001`–`D-010` approved; root [AGENTS.md](AGENTS.md) active; **`45/45` pytest passing**). `T-016`–`T-018.1` and **`T-020` (`architecture_intelligence/` foundation + field-receiver mapping)** are verified complete. Earlier `EXP-R-001` and `EXP-P-001` runs are preserved as **historical preliminary baselines** (`D-008`).
 
 ## Overview
 
@@ -34,8 +34,8 @@ codeguard-ai/
 ├── pyproject.toml
 ├── requirements.txt
 ├── docs/                      # Architecture, research, and project-memory documents
-├── repository_analyzer/       # Git diff, Java AST, dependency graph, XML parsers (UPGRADING: T-016)
-├── architecture_intelligence/ # Planned: typed graph, metrics, 3 distinct risks (T-020)
+├── repository_analyzer/       # Git diff, Java AST, field-receiver mapping, dep graph, XML parsers (v2.1)
+├── architecture_intelligence/ # Layered graph, prod metrics, impact BFS, 3 distinct risks (v1, T-020)
 ├── change_planner/            # Planned: change planning, task DAG, plan-vs-diff (T-022)
 ├── ml/                        # Risk, reliability, ranking (baselines); failure analysis & XAI (T-023)
 ├── benchmark/                 # FlakeFlagger & Defects4J adapters, SZZ tracer, eval metrics

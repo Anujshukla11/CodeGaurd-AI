@@ -1,30 +1,30 @@
 # Agent & Session Handoff
 
 ## 1. Project Objective & Current Phase
-- **Objective (`D-005`–`D-009` APPROVED):** *An Intelligent Code Change Planning, Risk Analysis, and Regression Testing Platform* (Java first, deterministic/validated-ML core independent of LLM APIs, optional pluggable LLM adapter).
-- **Current Phase (`2026-12-21`):** **Milestone M3 IN PROGRESS** — `AGENTS.md` created, planning docs reconciled, and **`T-016` (`ISS-005` `repository_analyzer/` AST/graph foundation) COMPLETED**.
+- **Objective (`D-005`–`D-010` APPROVED):** *An Intelligent Code Change Planning, Risk Analysis, and Regression Testing Platform* (Java first, deterministic/validated-ML core independent of LLM APIs, optional pluggable LLM adapter).
+- **Current Phase (`2026-12-23`):** **Milestone M3 IN PROGRESS** — `T-016`, `T-017`, `T-018`, `T-018.1`, and **`T-020` (`architecture_intelligence/` foundation + field-receiver mapping) COMPLETED**.
 
 ## 2. Completed Work
 - **M1–M2 (`T-001`–`T-008`):** Scaffold, `LICENSE`, `D-000`–`D-004`, literature/datasets/protocol, `EXP-Q-001` (verified), preliminary `EXP-R-001` & `EXP-P-001` (preserved intact per `D-008`).
-- **Governance, `T-016` & `T-017` (`510658c`, `55c8abd`, `28cbf26`, `ca14a64`):** Root `AGENTS.md`, `D-005`–`D-009`, `RQ5`, `repository_analyzer/` v2 (`ISS-005` RESOLVED), SZZ v2 & verification-latency fix (`ISS-002` RESOLVED, `ISS-001` MITIGATED), `EXP-R-002` + `exp_r_002_fold_audit.json` (`RF bal+sig` beats churn on 5/5 held-out projects: `Cli 0.8156`, `Codec 0.8335`, `Csv 0.5968`, `Lang 0.6862`, `Time 0.7013`).
-- **`T-018` (`ISS-003` & `ISS-004` RESOLVED):**
-  - `ml/common/stats.py` (Wilcoxon signed-rank, rank-biserial `r`, paired bootstrap 95% CI, Holm-Bonferroni).
-  - `ml/test_ranking/ranker.py` (`PointwiseTestRanker` accurately documented as pointwise classifier, NOT LambdaMART; `feature_columns` restriction; `cost_mode` `none`/`raw`/`dampened`; `hybrid_static_cov*`).
-  - `benchmark/evaluation/flakiness_simulator.py` (`allow_flaky_fault_tests=True` default; `S0` clean ref, `S1` uniform overlap, `S2` adversarial `25%` fault-flaky).
-  - `scripts/{build_candidates_v2.py, run_exp_p_002.py}` → `prioritization_candidates_v2.parquet` & `exp_p_002_results.json` (`EXP-P-001` preserved intact).
+- **Governance, `T-016`, `T-017`, `T-018` (`510658c` → `c257963`):** Root `AGENTS.md`, `D-005`–`D-009`, `RQ5`, `repository_analyzer/` v2 (`ISS-005` RESOLVED), SZZ v2 & verification-latency fix (`ISS-002` RESOLVED, `ISS-001` MITIGATED), `EXP-R-002` + `exp_r_002_fold_audit.json`, `ml/common/stats.py`, `PointwiseTestRanker`, overlapping/adversarial flakiness simulator (`S0`/`S1`/`S2`), `prioritization_candidates_v2.parquet`, and `EXP-P-002` / `EXP-P-SIM-002` (`ISS-003`/`ISS-004` RESOLVED).
+- **`T-018.1` (`D-010 Option 2` APPROVED WITH QUALIFICATIONS):** [RESEARCH_REASSESSMENT.md](RESEARCH_REASSESSMENT.md) forensic root-cause report; two-stage selection, configurable `max_hops` (default `2`), tiered coverage fusion, macro + `Lang`/non-`Lang` + tie-break reporting, non-punitive flaky triage, and optional time-boxed `EXP-CI-001` (`RTPTorrent`, Colab-only).
+- **`T-020` (`repository_analyzer/` v2.1 + `architecture_intelligence/` v1):**
+  - `repository_analyzer/{models.py,ast_parser.py,dependency_graph.py}`: `field_type_map`, `this.<field>.m()`, bare `<field>.m()`, `super.m()`, Pass-1/Pass-2 call resolution preventing duplicate-bare heuristic collisions.
+  - `architecture_intelligence/{__init__.py,graph_builder.py,graph_metrics.py,impact_and_risk.py,tests/test_architecture_intelligence.py}`: separated layers (`class_graph`, overload-safe `method_call_graph`, `package_graph`, `test_to_prod_edges`, `< cutoff_ts` `co_change_graph`), prod-only `Ca`/`Ce`/Instability/`PageRank`/`Betweenness` + `call_cohesion_proxy`, configurable `max_hops` (default `2`, tested `1..4`), and 3 strictly distinct risk dataclasses (`ComponentRisk`, `ChangeRisk`, `PropagationRisk`).
+  - `pyproject.toml`: added `architecture_intelligence/tests` to `testpaths`.
 
 ## 3. Current Task & Exact Status
-- **Status:** **`T-018` COMPLETED — Paused for Project Owner review** before starting **`T-020`** (`architecture_intelligence/`).
+- **Status:** **`T-020` COMPLETED — Paused before `T-021` (`EXP-P-003`/`EXP-R-003`), `T-019`, `T-023` (`EXP-F-001`), and optional `T-033` (`EXP-CI-001`).** `T-022` (`change_planner/`) has NOT been started.
+- **Git Remote:** `https://github.com/Anujshukla11/CodeGaurd-AI` (`main`, tracking `origin/main`).
 
 ## 4. Remaining Open Audit Issues (`docs/ISSUES.md`)
-- `ISS-001` (MITIGATED — residual `19.2x` churn confound documented), `ISS-006` (`4.57 GB` free disk, `36` EOL-only diffs). `ISS-002`, `ISS-003`, `ISS-004`, `ISS-005` are **RESOLVED**.
+- `ISS-001` (MITIGATED — residual `19.2x` churn confound documented), `ISS-006` (`4.57 GB` free disk — **never download `RTPTorrent`'s `~5.0 GB` zip locally**, Colab only; EOL-only diffs). `ISS-002`, `ISS-003`, `ISS-004`, `ISS-005` are **RESOLVED**.
 
 ## 5. Verification & Test Results
-- Full test suite verified after `T-018`: **`40 passed in 19.71s`** (`0` failures, `0` skipped).
-- All prior JSONs (`exp_q_001`, `exp_r_001`, `exp_r_002`, `exp_p_001`) preserved untouched.
+- Full test suite verified after `T-020`: **`45 passed in 11.97s`** (`0` failures, `0` skipped across all 5 test packages).
 
 ## 6. Approved Architecture & Guardrails (Do Not Change Without Approval)
-- `D-005`–`D-009`: Deterministic core (`no LLM`), portable SQLite→PostgreSQL DAO, `plan-vs-diff` core, preserve preliminary runs, `RQ5` secondary, never force significance.
+- `D-005`–`D-010`: Deterministic core (`no LLM`), portable SQLite→PostgreSQL DAO, `plan-vs-diff` core, preserve preliminary runs, `RQ5` secondary, never force significance, two-stage + non-punitive flaky triage direction, configurable `max_hops` (default `2`), 3 strictly distinct risk scores, separate `co_change_graph`.
 
 ## 7. Recommended Next Action
-Review `T-018` findings (especially `dampened_joint` beating `pointwise_hist_gbdt` in fair `static_only` runs, non-significance vs `relevance_only`, and `S2` shrinking `WastedFlaky` cut from `-72%` to `-43%` with real flaky-fault trade-offs) and approve starting **`T-020` (`architecture_intelligence/`)**.
+Proceed to **`T-021` (`EXP-P-003` & `EXP-R-003`)** using `architecture_intelligence/` (hop sweep `1/2/3/4`, two-stage + diversity vs flat baselines, tiered coverage fusion preserving negative `Cli`, macro + `Lang`/non-`Lang` + random/duration tie-breaks, architectural features in `R(c)`), optionally running the time-boxed **`T-033` (`EXP-CI-001` `RTPTorrent` feasibility check)** on Google Colab in parallel.

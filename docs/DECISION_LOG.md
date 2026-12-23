@@ -138,3 +138,21 @@ This log records all significant approved architectural, methodological, and eng
 - **Date:** 2026-12-21
 - **Status:** APPROVED (by Project Owner)
 - **Chosen Approach:** Create root `AGENTS.md`, reconcile stale status across `ROADMAP.md`, `SYSTEM_ARCHITECTURE.md`, `EVALUATION_RESULTS.md`, `EXPERIMENT_LOG.md`, `MILESTONES.md`, `TASKS.md`, `PROJECT_STATUS.md`, `HANDOFF.md`, and `README.md` while preserving historical progress. Mark `EXP-R-001` and `EXP-P-001` clearly as *preliminary*.
+
+---
+
+### D-010: Research Direction Adjustment After `T-018.1` Forensic Reassessment
+- **Date:** 2026-12-23
+- **Status:** **APPROVED — OPTION 2 (WITH QUALIFICATIONS, by Project Owner)**
+- **Context:** Forensic checkpoint `T-018.1` ([RESEARCH_REASSESSMENT.md](RESEARCH_REASSESSMENT.md)) explained why `dampened_joint` vs. `relevance_only` was insignificant (`+0.0142`, `nz=2`), why `relevance_only` already got `R@10%=0.710` (`44.7%` ties broken by duration + `Lang` `42.6%` share scoring `0.908` vs `0.564` non-`Lang` + `125/141` single-trigger bugs), why coarse coverage hurt `Cli` (`312/316` non-triggers boosted to `0.85`), and why hops `3–4` produced `1,317` non-triggers with `0` real triggers.
+- **Alternatives Considered:**
+  1. **Continue unchanged:** Build `T-020` as originally drafted and keep tuning scalar `(R*I*Q)/D` weights.
+  2. **Pivot to Two-Stage Impact Selection + Non-Punitive Reliability Triage + Adjusted `T-020` (Approved):** Stage-1 provenance-aware impact selection → Stage-2 diversity/component-aware budget-constrained selection + non-punitive flaky triage (`flag/selective rerun` instead of blind `I*Q` demotion).
+  3. **Optional `RTPTorrent` Feasibility Investigation (`EXP-CI-001`, Approved as Time-Boxed Side Track):** Assess availability, licensing, completeness, chronology, label quality, durations, and leakage on 3–5 Java repos without blocking the main roadmap.
+- **Approved Qualifications (Mandatory):**
+  1. **Configurable hop depth:** `max_hops = 2` is the *default*, NOT a hard-coded limit. Compare hops `1, 2, 3, 4` experimentally, reporting trigger recall, non-trigger noise, and candidate-set size.
+  2. **Field-variable → type receiver mapping:** Resolve calls such as `this.authService.verify()` without guessing generic method names.
+  3. **Coverage fusion:** Replace `max(I_v2, 0.85 * cov)` with tiered/secondary coverage fusion; preserve negative `Cli` result and do not claim universal benefit.
+  4. **Mandatory evaluation standards:** Always report 5-project macro averages, `Lang` vs non-`Lang` splits, random-tie vs duration-tie sensitivity, identical candidate/information access, equal execution budgets, precision & recall filtering consequences, and incremental benefit proof for diversity selection.
+  5. **`EXP-CI-001` isolation:** Time-boxed feasibility only; keep `RTPTorrent` strictly separate from Defects4J; do not assume `LambdaMART` will be used; stop and document if inadequate.
+  6. **3 separated risks in `T-020`:** Keep `Component Risk`, `Change Risk`, and `Propagation Risk` distinct; do not start `T-022` during `T-020`.
