@@ -333,3 +333,27 @@
   - `no_bulk` `HistGBDT`: Pooled `+0.0108 [-0.104, +0.118]`; Cross-proj pooled `-0.0292 [-0.074, +0.020]`.
 - **Modeling Decision & Caveat:** **`EXP-R-003` does NOT establish reliable cross-project predictive improvement from architecture features.** Architecture metrics (`Ca`, `Ce`, `Instability`, `PageRank`, `Betweenness`, `call_cohesion_proxy`) are kept **OUT of the primary `R(c)` formula** for now. SZZ sampled prevalence (`17.58%` vs `~0.9%–1.8%` natural rates) and residual `19.2x` median churn confound (`ISS-001`) remain prominent caveats.
 - **Artifact:** `experiments/configurations/exp_r_003.yaml`, `scripts/run_exp_r_003.py`, `experiments/results/exp_r_003_results.json`.
+
+---
+
+### EXP-Q-002: Nested Unseen-Project Calibration & `[SIMULATED SEQUENTIAL]` Beta-Binomial `Q(t)` (`T-019`)
+- **Date:** 2026-12-23
+- **Preservation Note (`D-008`):** `EXP-Q-001` (`exp_q_001_results.json`) remains untouched.
+- **Dataset & Config:** `experiments/configurations/exp_q_002.yaml`, `FlakeFlagger` (`22,236` tests matched 1:1 with `test_results.csv`, `24` projects, `811` flaky = `3.65%`, project skew `0.00%` `jimfs` to `62.03%` `alluxio`). Strict 5-fold `GroupKFold` (`n_splits=5`, `seed=42`, `n_bootstrap=2000`, resampling unit = **`project`, `n=24`**).
+- **Track A Headline (`full`, `23` features; `static` & `static_plus_churn` in JSON):**
+  - `dummy_prior`: `FoldPR=0.0405`, `FoldLL=0.1773`, `FoldBrier=0.0394`, `FoldECE=0.0326`, `FoldAECE=0.0477`, `ProjBSS=+0.0000`.
+  - `logistic_regression` (`balanced`, `none`): `FoldLL=1.1688`, `FoldBrier=0.2895`, `FoldAECE=0.4269`, `ProjBSS=-28.6372`.
+  - `logistic_regression` (`balanced`, `sigmoid`): `FoldPR=0.1030`, `FoldLL=0.1781`, `FoldBrier=0.0396`, `FoldAECE=0.0412`, `ProjBSS=-0.0005` (`Brier p_holm=0.0014`, `AECE p_holm=0.0005` vs `none`).
+  - `logistic_regression` (`balanced`, `temperature`): `FoldLL=0.7440`, `FoldBrier=0.2704`, `ProjBSS=-27.2690` *(failed: 1-param temperature lacks intercept to undo balanced weights)*.
+  - `random_forest` (`balanced`, `none`): `FoldPR=0.1338`, `FoldLL=0.2458`, `FoldBrier=0.0670`, `FoldAECE=0.1222`, `ProjBSS=-2.4338`.
+  - `random_forest` (`balanced`, `sigmoid`): `FoldPR=0.1359`, **`FoldLL=0.1646`**, **`FoldBrier=0.0383`**, `FoldECE=0.0356`, **`FoldAECE=0.0378`**, **`ProjBSS=+0.0434`** *(project-level Holm vs `none`: `Brier p_holm=1.0`, `AECE p_holm=0.451` — n.s. on `n=24` heterogeneous projects!)*.
+  - `random_forest` (`balanced`, `isotonic`): **`FoldPR=0.1430`**, `FoldLL=0.1685`, `FoldBrier=0.0387`, `FoldAECE=0.0414`, `ProjBSS=+0.0109`.
+  - `hist_gbdt` (`cw=None`, `sigmoid`): `FoldPR=0.1013`, `FoldLL=0.1694`, `FoldBrier=0.0389`, `FoldAECE=0.0383`, `ProjBSS=+0.0069`.
+  - `hist_gbdt` (`cw=None`, `temperature`): `FoldPR=0.1119`, `FoldLL=0.2028`, `FoldBrier=0.0541`, `ProjBSS=-0.7067` *(degraded vs `none` `0.0526`)*.
+  - *Pre-execution `static_plus_churn` (`19` features):* `hist_gbdt (cw=None, isotonic)` achieved `FoldPR=0.1221`, `FoldLL=0.1733`, `FoldBrier=0.0390` (`Brier r=-0.747, p_holm=0.0104` vs `none`), whereas `RF balanced + sigmoid` dropped `FoldPR` `0.0836 → 0.0474`.
+- **Track B (`[SIMULATED SEQUENTIAL]`, `full` cold-start `RF bal+sigmoid` vs global train base rate vs `Beta(1,1)`, `5` seeds):**
+  - `kappa=5, n=10`: `global` `Brier=0.00114, MAE=0.0161, FlakyCov=0.902`; `ML prior` `Brier=0.00115, MAE=0.0148, FlakyCov=0.895`.
+  - `kappa=20, n=10`: `global` `Brier=0.00419, MAE=0.0317, FlakyCov=0.651`; `ML prior` `Brier=0.00425, MAE=0.0293, FlakyCov=0.448`; `n=50`: `FlakyFalseConf=0.409` (ML) vs `0.575` (global).
+  - `kappa=50, n=10`: `global` `Brier=0.00650, FlakyCov=0.352`; `ML prior` `Brier=0.00660, FlakyCov=0.141` *(overconfident prior!)*.
+  - *Boundary caveat:* Two-sided 90% Beta CIs miss `q_true=1.0` (`96.35%` deterministic tests → `ci_coverage_all=0.01–0.03`); use one-sided lower confidence bounds `[q_lo, 1.0]` in `T-023`.
+- **Artifact:** `scripts/run_exp_q_002.py`, `experiments/results/exp_q_002_results.json`.

@@ -2,6 +2,18 @@
 
 This document records verified engineering implementation work, tests run, and technical notes per module.
 
+## 2026-12-23 — Nested Calibration, Sequential `Q(t)` & `ML_METHODOLOGY.md` (`T-019`)
+
+- **Added / Modified Files:**
+  - `ml/common/metrics.py`: Added `adaptive_expected_calibration_error`, `brier_skill_score`, `safe_log_loss`, and included `log_loss` + `adaptive_ece` in `classification_and_calibration_metrics`.
+  - `ml/test_reliability/{pipeline.py, sequential.py}`: Added 1-param `temperature` scaling (`fit_temperature_scaler`, `apply_temperature_scaler`) and `SequentialReliabilityEstimator` (conjugate Beta-Binomial updater, credible intervals, `evidence_tier`, regression-safe `update_rerun_pair`, Welford online runtime stats).
+  - `ml/tests/test_sequential_reliability.py` (`2` tests).
+  - `experiments/configurations/exp_q_002.yaml`, `scripts/run_exp_q_002.py`, `experiments/results/exp_q_002_results.json` (`EXP-Q-001` untouched).
+  - `docs/ML_METHODOLOGY.md`: Complete verified ML/calibration/evaluation reference.
+- **Verification:** `pytest -v` -> **`49 passed in 14.36s`** (`0` failures, `0` skipped). `T-021` (`4840731`, `56c7159`) pushed cleanly to `origin/main`; `d8b8fe6` & `T-019` kept local pending review.
+
+---
+
 ## 2026-12-23 — `EXP-P-003` Two-Stage Selection & `EXP-R-003` Pre-Commit Arch Ablation (`T-021`)
 
 - **Added / Modified Files:**

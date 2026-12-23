@@ -4,6 +4,18 @@ Chronological development history across meaningful work sessions.
 
 ---
 
+## Session 15 — 2026-12-23 (`T-021` Clarifications + Push & `T-019` Completed Locally)
+
+- **Objective:** Push authorized `T-021` commits (`4840731`, `56c7159`), document all 5 `T-021` clarifications (`MM44→MM39`, `APFDc` effect distribution, architecture metrics excluded from primary `R(c)`, separated capability claims, SZZ/churn caveats), then complete `T-019` (`EXP-Q-002` + `docs/ML_METHODOLOGY.md`) locally while keeping `T-023`, `T-022`, and `T-033` on hold.
+- **Work Completed:**
+  - Verified remote fast-forward and pushed `9eefa68..56c7159`; committed clarifications locally as `d8b8fe6`.
+  - Implemented `adaptive_expected_calibration_error`, `brier_skill_score`, `safe_log_loss`, `temperature` scaling, and `ml/test_reliability/sequential.py` (+ `2` unit tests).
+  - Executed `EXP-Q-002` (`Track A` nested 5-fold `GroupKFold` w/ `n=24` project-level Holm tests; `Track B` `[SIMULATED SEQUENTIAL]` over real FlakeFlagger empirical rates across `kappa ∈ {5, 20, 50}`) and authored `docs/ML_METHODOLOGY.md`.
+- **Tests Performed:** `pytest -v` -> **`49 passed in 14.36s`** (`0` failures, `0` skipped).
+- **Next Actions:** Pause for calibration review before pushing `d8b8fe6`/`T-019` or starting `T-023`.
+
+---
+
 ## Session 14 — 2026-12-23 (`T-021`: `EXP-P-003` & `EXP-R-003`)
 
 - **Objective:** Push approved `T-020` commits safely to `origin/main`, execute `EXP-P-003` (hops `1..4`, provenance-separated two-stage + diversity vs flat baselines, tiered coverage fusion, `Lang`/non-`Lang`, random vs duration ties, multi-method/multi-class subsets) and `EXP-R-003` (strictly pre-commit `commit.parents[0]` architecture-metric ablation), keeping `T-021` local until review.

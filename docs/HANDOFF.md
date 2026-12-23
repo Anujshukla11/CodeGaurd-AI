@@ -14,17 +14,17 @@
   - `pyproject.toml`: added `architecture_intelligence/tests` to `testpaths`.
 
 ## 3. Current Task & Exact Status
-- **Status:** **`T-021` (`EXP-P-003` & `EXP-R-003`) COMPLETED locally (NOT pushed)** — paused for evidence review before pushing `T-021` or starting `T-019`, `T-022`, `T-023`, or optional `T-033`.
-- **Git Remote:** `T-020` pushed cleanly (`origin/main` @ `9eefa68`); `T-021` commit stays local pending review.
+- **Status:** **`T-019` (`EXP-Q-002` & `docs/ML_METHODOLOGY.md`) COMPLETED locally (NOT pushed)** — paused for calibration review before `T-023`. `T-022` and `T-033` remain on hold.
+- **Git Remote:** `T-021` pushed cleanly (`origin/main` @ `56c7159`); `d8b8fe6` (`T-021` clarifications) and `T-019` commits stay local pending review.
 
 ## 4. Remaining Open Audit Issues (`docs/ISSUES.md`)
-- `ISS-001` (MITIGATED — residual `19.2x` churn confound documented), `ISS-006` (tight `C:` disk; leftover `%TEMP%\cg_bare_*` cleaned; **never download `RTPTorrent`'s `~5.0 GB` zip locally**; EOL-only diffs). `ISS-002`, `ISS-003`, `ISS-004`, `ISS-005` are **RESOLVED**.
+- `ISS-001` (MITIGATED — residual `19.2x` churn confound documented; `17.58%` sampled prev), `ISS-006` (`3.14 GB` free `C:` disk; **never download `RTPTorrent`'s `~5.0 GB` zip locally**; EOL-only diffs). `ISS-002`, `ISS-003`, `ISS-004`, `ISS-005` are **RESOLVED**.
 
 ## 5. Verification & Test Results
-- Full test suite verified after `T-021`: **`47 passed in 12.63s`** (`0` failures, `0` skipped across all 5 test packages).
+- Full test suite verified after `T-019`: **`49 passed in 14.36s`** (`0` failures, `0` skipped across all 5 test packages).
 
 ## 6. Approved Architecture & Guardrails (Do Not Change Without Approval)
-- `D-005`–`D-010`: Deterministic core (`no LLM`), portable SQLite→PostgreSQL DAO, `plan-vs-diff` core, preserve preliminary runs, `RQ5` secondary, never force significance, two-stage + non-punitive flaky triage direction, configurable `max_hops` (default `2`), 3 strictly distinct risk scores, separate `co_change_graph`.
+- `D-005`–`D-010`: Deterministic core (`no LLM`), portable SQLite→PostgreSQL DAO, `plan-vs-diff` core, preserve preliminary runs, `RQ5` secondary, never force significance, flat relevance baseline preserved, architecture metrics excluded from primary `R(c)`, `kappa=5` weak prior preferred over `20–50`, one-sided lower bound `[q_lo, 1.0]` for boundary checks.
 
 ## 7. Recommended Next Action
-Review `T-021` empirical findings (notably `syntax_h2` noise reduction `55.2%→23.4%`, `Cli` fan-in at `dist=1`, `diverse_pool` vs `diverse_tier`, `tiered_cov` fix over `max`-fusion, and `A4-F2` inconclusive CIs). Then proceed to **`T-019` (`EXP-Q-002` + `ML_METHODOLOGY.md`)** and **`T-023` (`EXP-F-001` non-punitive flaky triage)**, optionally piloting **`T-033` (`EXP-CI-001` `RTPTorrent` Colab feasibility)** before finalizing `T-022` (`change_planner/`).
+Review `T-019` findings ([ML_METHODOLOGY.md](ML_METHODOLOGY.md), `exp_q_002_results.json`), confirm whether to push `d8b8fe6` + `T-019`, and approve starting **`T-023` (`EXP-F-001` non-punitive flaky triage & selective reruns)** — keeping `T-022` and `T-033` on hold.
