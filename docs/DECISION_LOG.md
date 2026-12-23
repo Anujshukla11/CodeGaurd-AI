@@ -156,3 +156,26 @@ This log records all significant approved architectural, methodological, and eng
   4. **Mandatory evaluation standards:** Always report 5-project macro averages, `Lang` vs non-`Lang` splits, random-tie vs duration-tie sensitivity, identical candidate/information access, equal execution budgets, precision & recall filtering consequences, and incremental benefit proof for diversity selection.
   5. **`EXP-CI-001` isolation:** Time-boxed feasibility only; keep `RTPTorrent` strictly separate from Defects4J; do not assume `LambdaMART` will be used; stop and document if inadequate.
   6. **3 separated risks in `T-020`:** Keep `Component Risk`, `Change Risk`, and `Propagation Risk` distinct; do not start `T-022` during `T-020`.
+
+---
+
+### D-011: Repository Data Engine Architecture Approved in Principle (Implementation Held)
+- **Date:** 2026-12-23
+- **Status:** **APPROVED IN PRINCIPLE — ARCHITECTURE ONLY (NO DOWNLOADS, NO DEPS, NO IMPLEMENTATION)**
+- **Context:** Long-term direction to move beyond pre-existing benchmark datasets alone while preserving strict evaluation validity and security.
+- **Decision:** Keep two strictly separate capabilities: (A) offline repository dataset construction (`repository_data_engine/`) and (B) unseen-repository inference (`repository_analyzer/` + `architecture_intelligence/` without assuming training labels).
+- **Retained Module Boundaries:**
+  - `repository_analyzer/`: source-code parsing & diff analysis.
+  - `architecture_intelligence/`: architecture, dependency graphs, and structural/impact metrics.
+  - `benchmark/`: curated third-party benchmark datasets & experiments.
+  - `repository_data_engine/` *(proposed, not created)*: acquisition, metadata, historical label provenance, eligibility/quality checks, reproducible dataset snapshots.
+- **Required Conditions:** Honest 4-repo primary Maven cohort (not padded to 5–8), strict Defects4J contamination guard (`commons-lang` never in `test_unseen`), license/build verification separated from dataset suitability, explicit minimum history/test/version/label gates, salted SHA-256 author hashing, label provenance/confidence preservation, and structural dependencies kept separate from historical co-change. See [REPOSITORY_DATA_ENGINE_PROPOSAL.md](REPOSITORY_DATA_ENGINE_PROPOSAL.md).
+
+---
+
+### D-012: `T-019` Closed & `T-023` (`EXP-F-001`) Approved With Design Amendments
+- **Date:** 2026-12-23
+- **Status:** **APPROVED (`T-019` CLOSED; `T-023` IMPLEMENTATION ONLY — FULL RUN HELD FOR REVIEW)**
+- **Key Safeguards:**
+  - `T-019` preserved intact (`origin/main` @ `57c82cb`); `EXP-Q-002` Track B empirical-rate simulation caveat and negative findings remain explicit.
+  - `EXP-F-001`: distinguish Monte Carlo seed variance vs bug-instance variance vs 5-project variance (never call `20 × 141 = 2,820` independent real-world observations); strict LOPO threshold tuning with fixed vs tuned params explicitly labeled; hard failure-safety invariants (`Fail→Fail` stays `regression_associated` & never degrades `Q(t)`; `Fail→Pass` never erases initial failure; sole coverers never dropped); fair total+rerun budgets with causal canary probe selecting strictly from already-failed tests. See [EXP_F_001_DESIGN.md](EXP_F_001_DESIGN.md).

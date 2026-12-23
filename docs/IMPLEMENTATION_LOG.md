@@ -2,6 +2,18 @@
 
 This document records verified engineering implementation work, tests run, and technical notes per module.
 
+## 2026-12-23 — `T-023` Failure Analysis, Explainability & `EXP-F-001` Harness (Full Run Held)
+
+- **Added Files (zero edits to `sequential.py` or prior `EXP-P/Q/R` artifacts):**
+  - `ml/failure_analysis/{__init__.py, triage.py}`: `PolicyConfig`, `FailureContext`, `CausalOutageState`, `TriageDecision`, `triage_single_failure`, `run_build_triage` (`P0`–`P5`, runtime invariants ensuring `initial_failure_recorded=True`, `suppressed_without_alert=False`, `Fail→Fail` preserves `regression_associated` & `Q(t)`, causal canary probe on already-failed tests only, budget exhaustion -> `inconclusive`).
+  - `ml/explainability/{__init__.py, evidence.py}`: LLM-independent `ExplanationRecord`, `explain_triage_decision`, `explain_ranking_decision`.
+  - `benchmark/evaluation/exp_f_001_harness.py`: `S0`–`S7` controlled simulator (known interior `q_latent ∈ (0,1)`), `evaluate_episode_policy`, strict `tune_lopo_p4_thresholds` (assertion blocking held-out project), `compute_triage_macro_metrics`, `paired_policy_summary`.
+  - `experiments/configurations/exp_f_001.yaml` (fixed vs LOPO-tuned labeled explicitly) & gated `scripts/run_exp_f_001.py` (`--approved-full-run` required).
+  - `ml/tests/test_failure_analysis_and_exp_f_001.py` (`5` adversarial, budget, canary, LOPO, explainability & mini-harness tests).
+- **Verification:** `pytest -v` -> **`54 passed in 14.61s`** (`0` failures, `0` skipped); `run_exp_f_001.py` exited safely at its gate (**full experiment NOT launched**).
+
+---
+
 ## 2026-12-23 — Nested Calibration, Sequential `Q(t)` & `ML_METHODOLOGY.md` (`T-019`)
 
 - **Added / Modified Files:**

@@ -1,8 +1,48 @@
 # EXP-F-001 Experimental Design — Non-Punitive Flaky-Test Triage & Selective Reruns (`T-023`)
 
-> **Status:** **PROPOSED DESIGN — AWAITING APPROVAL (NOT IMPLEMENTED, NOT EXECUTED)**  
+> **Status:** **APPROVED WITH DESIGN AMENDMENTS — IMPLEMENTED / NOT YET EXECUTED (`T-023`)**  
 > **Date:** 2026-12-23  
-> **Epistemic Status:** All hypotheses, thresholds, and simulation scenarios below are **hypotheses / proposed protocols**, not verified results.
+> **Epistemic Status:** All hypotheses, thresholds, and simulation scenarios below are **hypotheses / proposed protocols** — **full `EXP-F-001` run is NOT authorized yet** until implementation, code diff, and unit/adversarial tests are reviewed.
+
+---
+
+## 0. Mandatory Design Amendments (Approved `2026-12-23`)
+
+### A. Statistical Independence & Five-Project Uncertainty
+- The full experiment evaluates `20` simulation seeds × `141` bug instances across **`5` repositories** (`Cli=29, Codec=18, Csv=15, Lang=60, Time=19`). **These are NOT `2,820` independent real-world observations!**
+- Three distinct sources of variability MUST be separated and reported explicitly:
+  1. **Monte Carlo seed variability** (distribution & IQR across the `20` seeds per bug/project).
+  2. **Within-project bug-instance variability** (paired comparisons across the exact same `(bug_instance, seed)` pairs; bug-level mean across seeds for paired Wilcoxon/bootstrap).
+  3. **Cross-project variability** (separate tables + effect sizes for **every single one of the 5 projects** plus 5-project macro average and `Lang` vs non-`Lang`).
+- **Explicit limitation:** With only **`5` repositories**, project-level statistical inference has very low power and wide unobserved between-repo variance. Do **not** use the number of simulation runs (`2,820`) as a substitute for independent projects, and avoid broad population-level generalization claims.
+
+### B. Strict Leave-One-Project-Out (LOPO) Policy Tuning
+- For `P4_selective_rerun_calibrated` (and any tuned variant):
+  - Hold out one complete project (`Cli`, `Codec`, `Csv`, `Lang`, or `Time`).
+  - Grid-search decision thresholds **strictly on the remaining `4` training projects**.
+  - Evaluate the frozen selected thresholds on the **untouched** held-out project.
+  - **Never** touch held-out project outcomes when choosing thresholds, `kappa`, `decay`, or rerun policy.
+- **Fixed vs. tuned parameters (explicitly labeled in `exp_f_001.yaml`):**
+  - *Fixed in advance (not tuned on test bugs):* `prior_strength_kappa=5.0` (primary; swept separately as sensitivity `{2, 5, 10, 20}`), `recency_decay=1.0` (primary; swept separately `{0.90, 0.95, 1.0}`), `k_max_reruns=1` (primary; `2` compared as separate fixed policy), `canary_min_observed_fails=3`, `canary_fail_rate_trigger=0.25`.
+  - *Tuned via LOPO only (on the 4 training projects):* `rerun_p_flaky_threshold` (`∈ {0.02, 0.05, 0.10, 0.20}`) and `rerun_uncertainty_threshold` (`∈ {0.10, 0.20, 0.35}`), optimizing a documented training-only objective (`false_suppression == 0`, minimal `false_regression_alerts + 0.5 * rerun_cost_frac`).
+- **Exact information visible to a policy at each decision point:**
+  - *Before running a test:* `static_relevance_v21`, `duration_seconds` (`D(t)`), and `SequentialReliabilityEstimator.estimate()` computed strictly from **prior builds `b < current_build`** (never current outcomes, never `q_latent`!).
+  - *After initial test failure:* current-test failure outcome, **so-far-observed** current-build failure count / executed count (strictly causal — NEVER future tests not yet executed!), remaining rerun budget, and prior posterior `(p_flaky_mean, uncertainty_width, evidence_tier)`.
+  - *After rerun:* deterministic `Fail→Fail` vs flipped `Fail→Pass` outcome strictly for that already-rerun test.
+
+### C. Mandatory Failure-Safety Invariants (Enforced in Code & Adversarial Tests)
+1. Historical flakiness is **never** proof that a current failure is harmless.
+2. A genuine repeated failure (`Fail → Fail` on identical code) **must** remain `regression_associated` (or `inconclusive` if a causal suite-wide outage alert fired) — **never** silently dismissed or downgraded because of historical flakiness.
+3. `Fail → Fail` must **never** increment flaky evidence `beta` or degrade `Q(t)` (reuses `update_rerun_pair` unchanged).
+4. `Fail → Pass` sets classification to `flaky_candidate` while **always preserving `initial_failure_recorded=True`** and `requires_review=True` — **never** erasing the initial failure or labeling it `"confirmed benign"`.
+5. A **sole-coverer** test (or any test covering changed code) must **never** be silently removed from regression detection.
+6. Reliability estimates inform triage labels and rerun allocation only — **never** act as an unconditional suppression mechanism (`suppressed_without_alert` is forbidden!).
+
+### D. Fair Rerun Budgets & Causal Canary Probe
+- All policies evaluate under **identical total budget accounting**: `total_cost = primary_execution_time + rerun_execution_time`, asserted `<= primary_budget + rerun_budget_cap` (except uncapped reference runs explicitly labeled `uncapped_reference`).
+- **When requested reruns exceed `rerun_budget_cap`:** the test's initial failure is **NOT** skipped or silently dropped — it is immediately emitted as **`inconclusive`** (with reason `"rerun_budget_exhausted"` and `initial_failure_recorded=True`).
+- **Causal canary probe (`P4`):** When *already-executed* tests in the current build reach `>= canary_min_observed_fails` (`3`) AND observed failure rate `>= canary_fail_rate_trigger` (`0.25`), the policy probes **the fastest already-failed test** (strictly chosen from tests that have *already* failed — zero peeking at future tests!). If the canary fails again (`Fail→Fail`) while prior non-fault tests are failing broadly, remaining correlated failures in the current outage burst are labeled `environment_related` (with `initial_failure_recorded=True`) rather than burning the entire rerun budget; if the canary flips (`Fail→Pass`), the outage alert stays `inconclusive` for review without erasing failures.
+- **Reporting:** Always report **both** `num_reruns` (count) **and** `rerun_cost_seconds` / `rerun_cost_frac` alongside `primary_cost_seconds`, `total_cost_seconds`, and `total_cost_frac`.
 
 ---
 
@@ -124,3 +164,4 @@
 
 ---
 **Approval Required:** Do **not** implement `ml/failure_analysis/`, `ml/explainability/`, or run `EXP-F-001` until this design is reviewed and approved.
+

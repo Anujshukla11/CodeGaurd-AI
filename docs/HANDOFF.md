@@ -14,17 +14,17 @@
   - `pyproject.toml`: added `architecture_intelligence/tests` to `testpaths`.
 
 ## 3. Current Task & Exact Status
-- **Status:** **`T-019` audited & pushed (`origin/main` @ `57c82cb`)**; **`T-023` design ([EXP_F_001_DESIGN.md](EXP_F_001_DESIGN.md)) and [REPOSITORY_DATA_ENGINE_PROPOSAL.md](REPOSITORY_DATA_ENGINE_PROPOSAL.md) written locally (NOT pushed, awaiting approval).** `T-022`, `T-033`, and UI/backend remain on hold.
-- **Git Remote:** `origin/main` @ `57c82cb` (`d8b8fe6`, `c3fb543`, `57c82cb` pushed cleanly).
+- **Status:** **`T-023` implemented & unit-tested locally (`54/54` pytest); full `EXP-F-001` NOT launched.** Revised `REPOSITORY_DATA_ENGINE_PROPOSAL.md` ready for review. `T-022`, `T-033`, UI/backend, and Data Engine implementation remain on hold.
+- **Git Remote:** `origin/main` @ `c026ef8` (pushed cleanly); `T-023` + revised proposal commits stay local pending review.
 
 ## 4. Remaining Open Audit Issues (`docs/ISSUES.md`)
-- `ISS-001` (MITIGATED — residual `19.2x` churn confound; `17.58%` sampled prev), `ISS-006` (`3.14 GB` free `C:` disk; **no local large repo/RTPTorrent downloads**; EOL-only diffs). `ISS-002`–`ISS-005` **RESOLVED**.
+- `ISS-001` (MITIGATED — residual `19.2x` churn confound; `17.58%` sampled prev), `ISS-006` (`3.14 GB` free `C:` disk; no bulk downloads; EOL-only diffs). `ISS-002`–`ISS-005` **RESOLVED**.
 
 ## 5. Verification & Test Results
-- Full test suite verified on `57c82cb`: **`49 passed in 16.29s`** (`0` failures, `0` skipped across all 5 test packages).
+- Full test suite verified: **`54 passed in 14.61s`** (`0` failures, `0` skipped); `run_exp_f_001.py` without `--approved-full-run` exits safely at its gate.
 
 ## 6. Approved Architecture & Guardrails (Do Not Change Without Approval)
-- `D-005`–`D-010`: Deterministic core (`no LLM`), portable SQLite→PostgreSQL DAO, `plan-vs-diff` core, preserve prior runs, `RQ5` secondary, never force significance, flat relevance baseline preserved, architecture metrics excluded from primary `R(c)`, `SequentialReliabilityEstimator` preserved unchanged.
+- `D-005`–`D-012`: Deterministic core (`no LLM`), portable SQLite→PostgreSQL DAO, preserve prior runs, `T-019` closed, `SequentialReliabilityEstimator` unchanged, `Fail→Fail` invariant, strict LOPO tuning, fair total+rerun budgets, honest 4-repo Data Engine cohort (`commons-lang` never in `test_unseen`).
 
 ## 7. Recommended Next Action
-Review & approve (1) **`EXP-F-001` design (`T-023`)** to unlock implementation of non-punitive flaky triage & selective reruns, and (2) **`REPOSITORY_DATA_ENGINE_PROPOSAL.md`** Phase 1 scope (static-only MVP, zero untrusted builds, Colab/external disk).
+Review `T-023` diff/tests and approve running `scripts/run_exp_f_001.py --approved-full-run`; also review the revised `REPOSITORY_DATA_ENGINE_PROPOSAL.md` (`4` primary Maven candidates).

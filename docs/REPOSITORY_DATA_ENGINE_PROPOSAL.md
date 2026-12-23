@@ -1,8 +1,8 @@
 # Architectural Proposal — Real GitHub Repository Data Engine
 
-> **Status:** **PROPOSAL ONLY — AWAITING REVIEW (NO DOWNLOADS, NO NEW DEPENDENCIES, NO IMPLEMENTATION)**  
+> **Status:** **REVISED PROPOSAL — AWAITING REVIEW (ARCHITECTURE APPROVED IN PRINCIPLE; NO DOWNLOADS, NO NEW DEPS, NO IMPLEMENTATION)**  
 > **Date:** 2026-12-23  
-> **Purpose:** Define a principled, leak-free, security-aware architecture enabling CodeGuard AI to (A) learn from real GitHub repositories and (B) analyse previously unseen repositories without requiring training labels.
+> **Approved Module Boundaries:** `repository_analyzer/` (source-code analysis), `architecture_intelligence/` (architecture & dependency intelligence), `benchmark/` (curated third-party benchmarks), and proposed `repository_data_engine/` (acquisition, metadata, historical labels, data quality, reproducible dataset construction).
 
 ---
 
@@ -80,36 +80,60 @@ Every exported Parquet/SQLite table carries an immutable `snapshot_id`, `repo_id
 | `issue_pr_links` | `(repo_id, pr_or_issue_id, sha)` | `kind` (`issue`/`pr`), `state`, `created_ts`, `closed_ts`, `labels_json`, `linked_shas` | `link_method` (`explicit_closes_ref`/`pr_merge`/`heuristic_text`), `link_confidence` |
 | `code_snapshots` | `(repo_id, sha, file_path)` | Pre-commit (`parent_sha`) AST summary, `Ca`/`Ce`/`instability`/`pagerank`/`complexity` | `provenance` (`syntax_direct`/`inferred_heuristic`), `parse_errors` |
 | `test_outcomes` | `(repo_id, run_id, test_id)` | `sha`, `started_ts`, `duration_seconds`, `status`, `rerun_attempt`, `ci_workflow` | `is_ci_observed` (`true`/`false`), `log_retention_status` (`available`/`expired`) |
-| `defect_labels` | `(repo_id, commit_sha, bug_fix_sha)` | `is_buggy_candidate`, `fix_committed_ts`, **`label_available_ts`** | **`label_method`** (`bszz_v2`/`ma_szz`/`issue_confirmed`/`revert_commit`), `confidence_tier` (`high`/`medium`/`low`), `confound_flags` (`bulk_commit`, `rename_only`, `whitespace`) |
+| `defect_labels` | `(repo_id, commit_sha, bug_fix_sha)` | `is_buggy_candidate`, `fix_committed_ts`, **`label_available_ts`** | **`label_method`** (`bszz_v2`/`ma_szz`/`issue_confirmed`/`revert_commit`), `confidence_tier` (`high`/`medium`/`low` — **never treated as equal weight!**), `confound_flags` (`bulk_commit`, `rename_only`, `whitespace`), `evidence_note` |
 
-> **Epistemic Guardrails:**
-> - A **bug-fixing commit** does **not** automatically identify the true bug-introducing commit (SZZ yields *candidates* with false positives/negatives).
-> - A commit editing multiple files together does **not** prove structural dependency (co-change remains strictly separate from `class_graph`).
-> - Author emails/names are SHA-256 hashed with a per-snapshot salt in research exports.
-
----
-
-## 5. Candidate Java Repositories (Verified Static Facts Only — NOT Downloaded)
-
-| Candidate Repo | License *(verified)* | Build / Primary Lang | Suitability Assessment | Unverified Risks *(must check before inclusion)* |
-|---|---|---|---|---|
-| `apache/commons-lang` | Apache-2.0 | Maven / Java | Excellent baseline (already in Defects4J; clean unit tests) | Overlap with `EXP-R/P` (`must NOT be in unseen test split!`) |
-| `apache/commons-io` | Apache-2.0 | Maven / Java | Strong medium-sized utility library; fast tests | Issue/PR linkage density, CI log retention |
-| `google/gson` | Apache-2.0 | Maven / Java | Popular, compact, real PR history | Exact Java version / test runtime / flake count |
-| `jhy/jsoup` | MIT | Maven / Java | Compact, self-contained HTML parser, clean history | Exact commit count, CI log accessibility |
-| `FasterXML/jackson-core` | Apache-2.0 | Maven / Java | High-value real library, strong modularity | Branching model & PR-link density |
-| `google/guava` | Apache-2.0 | Maven / Java | Large, mature, rich dependency graph | Very large repo size / slow build & clone times; multi-module |
-| `junit-team/junit5` | EPL-2.0 | Gradle / Java | Modern Java & testing ecosystem benchmark | Gradle multi-project complexity; check EPL-2.0 redistrib rules |
-| `square/okhttp` | Apache-2.0 | Gradle / **Kotlin + Java** | **Caution / Likely defer:** rewritten in Kotlin starting v4.0 | Mostly Kotlin post-4.0 — incompatible with Java-only AST (`D-002`)! |
-| `spring-projects/spring-framework` | Apache-2.0 | Gradle / Java | **Caution / Defer to later phase:** iconic enterprise codebase | Massive clone/build/graph scale; risky on constrained disk/CI |
-
-**Recommended initial target (when approved):** **5–8 pure-Java Maven repositories** (small-to-medium first, e.g., `commons-io`, `gson`, `jsoup`, `jackson-core`, plus existing `commons-lang` strictly in `train`/`baseline-comparison` — **never** leaking Defects4J repos into `unseen_test`!). Keep `guava` and `spring-framework` for a later Colab/cloud phase; defer `okhttp` until multi-language Kotlin support enters scope.
+> **Epistemic & Structural Guardrails:**
+> - **Label provenance is preserved, not flattened:** An explicit `revert_commit` or `issue_confirmed` regression link is distinct from an inferred `bszz_v2` blame candidate; models and ablations must be able to filter/weight by `confidence_tier` and `label_method` rather than treating all bug-fix links as equally reliable.
+> - **A bug-fixing commit does NOT automatically identify the true bug-introducing commit** (SZZ yields *candidates* with false positives and false negatives).
+> - **Direct source-code dependencies ≠ historical co-change relationships:** Structural imports/calls/contracts live solely in `architecture_intelligence.class_graph` / `method_call_graph`; multi-file commit co-changes live solely in `co_change_graph` (`provenance="historical_cochange"`). A commit touching two files together never proves a dependency between them.
+> - **Author pseudonymization & retained metadata privacy:** Raw author names and email addresses are **never** written to research Parquet exports or committed manifests. Each snapshot computes a salted SHA-256 `author_hash` (salt stored outside Git and rotated per snapshot unless longitudinal linking inside one snapshot is required). Only `author_hash`, UTC timestamps, commit SHA, diff counts, public issue/PR numbers/labels, and derived code/graph metrics are retained — **no** raw PR comment text or personal profile fields are scraped by default.
 
 ---
 
-## 6. Eligibility Filtering, Pipeline & Split Strategy
+## 5. Initial Cohort — Honest 4 Primary Candidates (NOT Padded to 5–8)
 
-1. **Repository Eligibility Gates:** permissive SPDX license (`Apache-2.0`, `MIT`, `BSD`, `EPL-2.0` metadata-only); `≥ 70%` Java source files; `≥ 200` non-merge commits over `≥ 2` years; identifiable test suite (`src/test/`); `< 10%` parse-error rate; explicit `ci_access_level` recorded.
+*(Licenses and build systems below are **verified** from public repository docs; actual **dataset suitability** — commit counts, test reliability, CI log retention, issue/PR linkage density, and label quality — is **NOT YET VERIFIED** and must pass Section 6 eligibility gates before inclusion.)*
+
+### A. Proposed Initial Cohort (`4` Primary Pure-Java Maven Repositories — Zero Padding!)
+
+| Candidate Repo | License *(verified)* | Build / Lang *(verified)* | Why Selected | Split Constraint / Contamination Guard | Dataset Suitability *(NOT yet verified)* |
+|---|---|---|---|---|---|
+| **`apache/commons-io`** | Apache-2.0 | Maven / Java | Mature, self-contained I/O utility library; clean modular API & unit tests; distinct from Defects4J 5-project subset | Eligible for **`test_unseen`** (no Defects4J 5-project overlap!) | Commit count, issue/PR linkage, CI log retention, flake count |
+| **`google/gson`** | Apache-2.0 | Maven / Java | Compact, widely used JSON serialization library; rich real PR review history | Eligible for **`test_unseen`** (check separately against full Defects4J `Gson` — **flag contamination if evaluating against full-17 D4J models!**) | Commit count, JDK version, test runtime, CI log retention |
+| **`jhy/jsoup`** | MIT | Maven / Java | Compact, self-contained HTML parser; fast builds & clear bug-fix history | **Flag contamination** if paired with full-17 Defects4J `Jsoup` | Commit count, issue/PR linkage, CI log retention |
+| **`FasterXML/jackson-core`** | Apache-2.0 | Maven / Java | Core streaming JSON parser; strong package modularity & real bug history | **Flag contamination** if paired with full-17 Defects4J `JacksonCore` | Branching model, PR linkage, JDK version, CI log retention |
+
+### B. Baseline Reference (Training / Comparison ONLY — NEVER `test_unseen`!)
+
+| Repo | License *(verified)* | Build / Lang *(verified)* | Contamination Rule |
+|---|---|---|---|
+| **`apache/commons-lang`** | Apache-2.0 | Maven / Java | **STRICT CONTAMINATION GUARD:** `commons-lang` comprises **`42.6%`** (`60/141`) of our Defects4J `EXP-P` evaluation bugs and **`38.8%`** (`439/1,132`) of `EXP-R` SZZ v2 commits! It may be used **only** for pipeline sanity checks, baseline continuity, or `train` — **NEVER** placed in `test_unseen` when evaluating models trained on Defects4J! |
+
+*(Same strict rule applies to `gson`, `jsoup`, and `jackson-core` whenever comparing against any model trained on full-17 Defects4J metadata: record `d4j_overlap_flag` explicitly in `repo_registry` so zero silent contamination can happen!)*
+
+### C. Deferred / Excluded Candidates (Evaluated Honestly — NOT Included in Initial Cohort)
+
+| Candidate Repo | License *(verified)* | Build / Lang *(verified)* | Reason Deferred / Excluded |
+|---|---|---|---|
+| `google/guava` | Apache-2.0 | Maven / Java | Large multi-module repo; high clone/build/graph cost — defer to Colab/cloud phase |
+| `junit-team/junit5` | EPL-2.0 | Gradle / Java | Multi-project Gradle complexity; check EPL-2.0 handling — defer past Maven MVP |
+| `spring-projects/spring-framework` | Apache-2.0 | Gradle / Java | Massive enterprise monorepo; unsuitable for local disk (`3.14 GB` free) & initial MVP |
+| `square/okhttp` | Apache-2.0 | Gradle / **Kotlin + Java** | Rewritten in Kotlin since v4.0 — incompatible with Java-only AST (`D-002`) |
+
+**Honest Cohort Summary:** Rather than padding with uninspected repositories to hit an arbitrary "5–8" target, **start with these `4` primary pure-Java Maven repositories** (plus `commons-lang` strictly labeled `train_or_baseline_only`). Expand later *only* when additional candidates pass the Section 6 eligibility gates directly.
+
+---
+
+## 6. Minimum Eligibility Requirements, Pipeline & Split Strategy
+
+1. **Explicit Minimum Eligibility Gates (ALL Required Before Promoting a Repo From Candidate → Active):**
+   - **License:** Permissive SPDX (`Apache-2.0`, `MIT`, `BSD-2/3-Clause`, or `EPL-2.0` metadata-only with documented redistribution check).
+   - **Language & Parser Quality:** `≥ 70%` `.java` source files; `< 10%` `tree-sitter-java` parse-error rate on sampled HEAD + historical trees.
+   - **Commit History:** `≥ 200` non-merge, non-empty commits spanning `≥ 2` continuous years (enough temporal span for strict `70/30` chrono splits with `≥ 20` test-window commits).
+   - **Test Availability:** Identifiable test directory (`src/test/`) with `≥ 20` discoverable Java test classes.
+   - **Reproducible Versions:** Clean Git tag/release history + pinned immutable `pinned_sha` + documented JDK/Maven version requirements (even if builds are deferred to sandboxed execution).
+   - **Trustworthy Labels (Capability A only):** At least `≥ 30` bug-fix links verifiable via explicit issue/PR references (`Closes #N` / `Fixes #N` / revert commits) OR audited SZZ v2 candidates with `< 50%` bulk-commit share — recording `label_method` and `confidence_tier` explicitly. (Capability B unseen-repo analysis does **not** require defect labels!)
+   - **Contamination Audit:** Explicit `d4j_overlap_flag` checked against all 17 Defects4J projects before assigning `split_role`.
 2. **Processing Pipeline:**
    1. Pinned bare clone (read-only snapshot, immutable SHA).
    2. Untruncated `git log --numstat` + streaming hunk extraction (zero 50k truncation!).
@@ -147,3 +171,4 @@ Every exported Parquet/SQLite table carries an immutable `snapshot_id`, `repo_id
 
 ---
 **Approval Required:** Do **not** download repositories, add dependencies, or create `repository_data_engine/` until this proposal is reviewed and approved.
+

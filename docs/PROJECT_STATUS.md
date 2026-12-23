@@ -1,19 +1,16 @@
 # Project Status
 
-- **Last Updated:** 2026-12-23 (`T-019` Audited & Pushed @ `57c82cb`; `T-023` Design & Data Engine Proposal Ready)
-- **Project Objective:** **CodeGuard AI** — *An Intelligent Code Change Planning, Risk Analysis, and Regression Testing Platform* (`D-005`–`D-010`).
-- **Current Phase:** **Milestone M3 — `T-019` Complete (`origin/main` @ `57c82cb`); Awaiting Review of `EXP-F-001` Design (`T-023`) & Repository Data Engine Proposal.**
-- **Current Milestone:** **M3** (`T-016`, `T-017`, `T-018`, `T-018.1`, `T-019`, `T-020`, `T-021` completed & pushed).
-- **Overall Completion Estimate:** 2 of 7 milestones completed (`M1`, `M2` preliminary); `M3` research core complete except `T-023` (design awaiting approval).
+- **Last Updated:** 2026-12-23 (`c026ef8` Pushed; `T-023` Impl/Tests Complete Locally — Full Run Held)
+- **Project Objective:** **CodeGuard AI** — *An Intelligent Code Change Planning, Risk Analysis, and Regression Testing Platform* (`D-005`–`D-012`).
+- **Current Phase:** **Milestone M3 — `T-023` Implemented & Unit-Tested (`54/54` pytest); Full `EXP-F-001` Run & Data Engine Revision Awaiting Review.**
+- **Current Milestone:** **M3** (`T-016`–`T-021`, `T-019` accepted & pushed; `T-023` implementation complete, full run held).
+- **Overall Completion Estimate:** 2 of 7 milestones completed (`M1`, `M2` preliminary); `M3` code complete (awaiting `EXP-F-001` execution approval).
 
 ## Verified State Summary (`2026-12-23`)
 
-- **Pushed & Verified (`origin/main` @ `57c82cb`, `49/49` pytest passing):**
-  - `M1` Foundation (`T-001`–`T-006`), root [AGENTS.md](../AGENTS.md), approved `D-005`–`D-010`.
-  - **`T-016`–`T-021` & `T-019`:** `repository_analyzer/` v2.1, SZZ v2 (`EXP-R-002`), fair `EXP-P-002`/`SIM-002`, `RESEARCH_REASSESSMENT.md`, `architecture_intelligence/` v1, `EXP-P-003` & `EXP-R-003` (+ `d8b8fe6` clarifications), and `EXP-Q-002` + `ML_METHODOLOGY.md`.
-- **Local Only (NOT pushed — docs awaiting review):** `T-019` Track A table & coverage-interpretation audit fixes, [EXP_F_001_DESIGN.md](EXP_F_001_DESIGN.md) (`T-023` design only), and [REPOSITORY_DATA_ENGINE_PROPOSAL.md](REPOSITORY_DATA_ENGINE_PROPOSAL.md) (proposal only).
+- **Pushed & Verified (`origin/main` @ `c026ef8`):** `T-016`–`T-021`, `T-019` (closed), `ML_METHODOLOGY.md`, `EXP_F_001_DESIGN.md` (v1), `REPOSITORY_DATA_ENGINE_PROPOSAL.md` (v1).
+- **Local Only (NOT pushed pending review):** `D-011`/`D-012`, amended `EXP_F_001_DESIGN.md`, revised `REPOSITORY_DATA_ENGINE_PROPOSAL.md` (4 primary Maven repos, contamination rules, metadata privacy), and **`T-023` code/tests (`54/54` pytest; full `EXP-F-001` NOT launched)**.
 - **Preserved Artifacts (`D-008`):** `EXP-Q-001/002`, `EXP-R-001/002/003`, `EXP-P-001/002/003`, `EXP-P-SIM-002` untouched.
-- **On Hold:** `T-023` implementation, `T-022` (`change_planner/`), `T-033` (`EXP-CI-001` `RTPTorrent`), UI/backend (`T-024`–`T-027`).
-- **Active Blockers:** None technically; **awaiting review/approval of `EXP-F-001` design and Repository Data Engine proposal.**
+- **On Hold:** Full `EXP-F-001` run, `Repository Data Engine` implementation/downloads, `T-022`, `T-033`, UI/backend.
 
 See [AGENTS.md](../AGENTS.md), [TASKS.md](TASKS.md), [ISSUES.md](ISSUES.md), [DECISION_LOG.md](DECISION_LOG.md), and [NEXT_STEPS.md](NEXT_STEPS.md).

@@ -1,7 +1,7 @@
 # Next Steps
 
-## Awaiting Approval (`origin/main` @ `57c82cb`; Design & Proposal Docs Local Only)
+## Awaiting Approval (`origin/main` @ `c026ef8`; `T-023` Impl & Revised Proposal Local Only)
 
-1. **Review & approve `T-023` (`EXP-F-001`) design:** [EXP_F_001_DESIGN.md](EXP_F_001_DESIGN.md) — non-punitive flaky triage & selective reruns reusing `SequentialReliabilityEstimator` (preserving `Fail→Fail`, testing interior `q_latent ∈ (0, 1)`). Zero implementation until approved.
-2. **Review & approve Repository Data Engine proposal:** [REPOSITORY_DATA_ENGINE_PROPOSAL.md](REPOSITORY_DATA_ENGINE_PROPOSAL.md) — Capability A (learning from repos) vs Capability B (analysing unseen repos), 5–8 pure-Java Maven candidates (zero downloads yet), static-only security boundary, and phased plan.
+1. **Review `T-023` implementation, adversarial tests & execution protocol:** approve running `scripts/run_exp_f_001.py --approved-full-run` (`20` seeds × `141` bugs × `9` scenarios, strict LOPO tuning, saving strictly to `experiments/results/exp_f_001_results.json`).
+2. **Review revised [REPOSITORY_DATA_ENGINE_PROPOSAL.md](REPOSITORY_DATA_ENGINE_PROPOSAL.md):** confirm the 4 primary pure-Java Maven candidates (`commons-io`, `gson`, `jsoup`, `jackson-core` + `commons-lang` baseline-only contamination guard) and Phase 1 scope before authorizing any implementation.
 3. **Remains On Hold:** `T-022` (`change_planner/`), `T-033` (`EXP-CI-001` `RTPTorrent`), UI/backend (`T-024`–`T-027`).

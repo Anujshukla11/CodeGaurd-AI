@@ -4,6 +4,18 @@ Chronological development history across meaningful work sessions.
 
 ---
 
+## Session 17 — 2026-12-23 (`c026ef8` Pushed; `T-023` Impl/Tests Complete; Data Engine Revised)
+
+- **Objective:** Audit and push `c026ef8`, amend `EXP_F_001_DESIGN.md`, implement `T-023` (`ml/failure_analysis/`, `ml/explainability/`, `exp_f_001_harness.py`, gated runner, adversarial/LOPO/budget tests) **without running full `EXP-F-001`**, and revise `REPOSITORY_DATA_ENGINE_PROPOSAL.md` (`D-011`, `D-012`).
+- **Work Completed:**
+  - Verified `c026ef8` (`0 1`, zero datasets/env, 24 EOL-only untouched `M` files) and pushed cleanly to `origin/main` (`57c82cb..c026ef8`).
+  - Amended `EXP_F_001_DESIGN.md` (`A`–`D` safeguards) & revised `REPOSITORY_DATA_ENGINE_PROPOSAL.md` (honest 4-repo primary cohort, `commons-lang` contamination guard, eligibility gates, metadata privacy, label provenance, dep vs co-change).
+  - Implemented `ml/failure_analysis/`, `ml/explainability/`, `exp_f_001_harness.py`, `exp_f_001.yaml`, gated `run_exp_f_001.py`, and `5` unit/adversarial tests.
+- **Tests Performed:** `pytest -v` -> **`54 passed in 14.61s`**; `run_exp_f_001.py` confirmed gated.
+- **Next Actions:** Commit locally (NOT pushed); await approval to run `--approved-full-run` and review revised Data Engine proposal.
+
+---
+
 ## Session 16 — 2026-12-23 (`T-019` Audit & Push; `EXP-F-001` Design & Data Engine Proposal)
 
 - **Objective:** Audit `d8b8fe6`, `c3fb543`, `57c82cb` and push strictly those 3 commits; reconcile `EXP-Q-002` tables & statistical coverage interpretation; deliver `EXP-F-001` design (`T-023`) and `Repository Data Engine` architectural proposal without implementing unapproved work.
