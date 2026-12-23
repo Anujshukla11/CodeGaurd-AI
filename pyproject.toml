@@ -30,5 +30,11 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["tests", "repository_analyzer/tests", "ml/tests", "benchmark/tests"]
+testpaths = [
+    "tests",
+    "repository_analyzer/tests",
+    "architecture_intelligence/tests",
+    "ml/tests",
+    "benchmark/tests",
+]
 addopts = "-ra"

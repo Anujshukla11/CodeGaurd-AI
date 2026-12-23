@@ -258,6 +258,7 @@ def build_dependency_graph(
                     super_method_sigs.setdefault((sm.name, sm.parameters_count), []).append(sup_qname)
 
         # 4. Method signature types, overrides, instantiations, and calls
+        field_type_lookup = dict(cls.field_type_map)
         for method in cls.methods:
             if not method.is_constructor:
                 matched_supers = super_method_sigs.get((method.name, method.parameters_count), [])
@@ -303,22 +304,68 @@ def build_dependency_graph(
                         graph, qname, target_qname, "instantiates", 0.9, provenance="syntax_direct"
                     )
 
+            # Pass 1: resolve explicit receivers (this, super, this.<field>, <Class>, <field>)
+            # before Pass 2 so duplicate bare names emitted by the AST parser do not fall through
+            # into heuristic matching against unrelated classes.
+            resolved_method_names: set[str] = set()
             for call in method.calls:
-                direct_receiver_hit = False
-                if "." in call:
-                    recv, mname = call.split(".", 1)
-                    resolved_recv = _resolve_target_class(
-                        recv, f_info, by_qualified, by_package, by_simple
-                    )
-                    if resolved_recv:
-                        direct_receiver_hit = True
-                        for target_qname in resolved_recv:
+                if "." not in call:
+                    continue
+                recv, mname = call.rsplit(".", 1)
+                if recv == "this":
+                    resolved_method_names.add(mname)
+                    continue
+                if recv == "super":
+                    resolved_method_names.add(mname)
+                    for sup_qname in resolved_supertypes:
+                        _add_typed_edge(
+                            graph, qname, sup_qname, "calls", 0.95, provenance="syntax_direct"
+                        )
+                    continue
+                if recv.startswith("this."):
+                    fname = recv[5:]
+                    ftype = field_type_lookup.get(fname)
+                    if ftype is not None:
+                        resolved_method_names.add(mname)
+                        for target_qname in _resolve_target_class(
+                            ftype, f_info, by_qualified, by_package, by_simple
+                        ):
                             _add_typed_edge(
                                 graph, qname, target_qname, "calls", 0.95, provenance="syntax_direct"
                             )
-                else:
-                    mname = call
-                if direct_receiver_hit or mname in _GENERIC_METHOD_NAMES or mname in own_method_names:
+                    continue
+
+                resolved_recv = _resolve_target_class(
+                    recv, f_info, by_qualified, by_package, by_simple
+                )
+                if resolved_recv:
+                    resolved_method_names.add(mname)
+                    for target_qname in resolved_recv:
+                        _add_typed_edge(
+                            graph, qname, target_qname, "calls", 0.95, provenance="syntax_direct"
+                        )
+                    continue
+
+                ftype = field_type_lookup.get(recv)
+                if ftype is not None:
+                    resolved_method_names.add(mname)
+                    for target_qname in _resolve_target_class(
+                        ftype, f_info, by_qualified, by_package, by_simple
+                    ):
+                        _add_typed_edge(
+                            graph, qname, target_qname, "calls", 0.95, provenance="syntax_direct"
+                        )
+
+            # Pass 2: heuristic fallback for unresolved bare method names only.
+            for call in method.calls:
+                if "." in call:
+                    continue
+                mname = call
+                if (
+                    mname in resolved_method_names
+                    or mname in _GENERIC_METHOD_NAMES
+                    or mname in own_method_names
+                ):
                     continue
                 for candidate in method_to_classes.get(mname, ()):
                     if candidate.qualified_name in imported_or_pkg_targets:

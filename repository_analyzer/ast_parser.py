@@ -157,20 +157,72 @@ def _extract_method_signature_info(
     return tuple(param_types), return_type, tuple(thrown_types), signature
 
 
-def _extract_field_types(source: bytes, body_node: tree_sitter.Node | None) -> tuple[str, ...]:
-    """Extract non-primitive field declaration type names from a Java class/record body."""
+def _extract_primary_type_name(
+    source: bytes,
+    type_node: tree_sitter.Node | None,
+) -> str | None:
+    """Extract the outer declared non-primitive, non-array type name from a type AST node."""
+    if type_node is None or type_node.type == "array_type":
+        return None
+    cur = type_node
+    if cur.type == "generic_type":
+        for child in cur.children:
+            if child.type in ("type_identifier", "scoped_type_identifier"):
+                cur = child
+                break
+        else:
+            return None
+    if cur.type in ("type_identifier", "scoped_type_identifier"):
+        name = _node_text(source, cur).split("<", 1)[0].strip()
+        if name and name not in _PRIMITIVE_TYPES:
+            return name
+    return None
+
+
+def _extract_field_info(
+    source: bytes,
+    body_node: tree_sitter.Node | None,
+) -> tuple[tuple[str, ...], tuple[tuple[str, str], ...]]:
+    """Extract non-primitive field type tokens and `(field_name, primary_type)` bindings."""
     if body_node is None:
-        return ()
+        return (), ()
     types: list[str] = []
-    seen: set[str] = set()
+    seen_types: set[str] = set()
+    bindings: list[tuple[str, str]] = []
+    seen_names: set[str] = set()
     for member in body_node.children:
-        if member.type == "field_declaration":
-            type_node = member.child_by_field_name("type")
-            for tname in _extract_referenced_types_from_type_node(source, type_node):
-                if tname not in seen:
-                    seen.add(tname)
-                    types.append(tname)
-    return tuple(types)
+        if member.type != "field_declaration":
+            continue
+        type_node = member.child_by_field_name("type")
+        for tname in _extract_referenced_types_from_type_node(source, type_node):
+            if tname not in seen_types:
+                seen_types.add(tname)
+                types.append(tname)
+        primary_type = _extract_primary_type_name(source, type_node)
+        if primary_type is None:
+            continue
+        for child in member.children:
+            if child.type == "variable_declarator":
+                name_node = child.child_by_field_name("name")
+                fname = _node_text(source, name_node).strip()
+                if fname and fname not in seen_names:
+                    seen_names.add(fname)
+                    bindings.append((fname, primary_type))
+    return tuple(types), tuple(bindings)
+
+
+def _format_call_target(obj_text: str, call_name: str) -> str:
+    """Preserve simple, `this.<field>`, `this`, and `super` receivers on method calls."""
+    cleaned = obj_text.strip()
+    if not cleaned:
+        return call_name
+    if cleaned in ("this", "super") or cleaned.isidentifier():
+        return f"{cleaned}.{call_name}"
+    if cleaned.startswith("this."):
+        member = cleaned[5:].strip()
+        if member.isidentifier():
+            return f"this.{member}.{call_name}"
+    return call_name
 
 
 def _analyze_method_body(
@@ -205,7 +257,7 @@ def _analyze_method_body(
             obj_node = node.child_by_field_name("object")
             obj_text = _node_text(source, obj_node) if obj_node is not None else ""
             if call_name:
-                target = f"{obj_text}.{call_name}" if obj_text and "." not in obj_text and "(" not in obj_text else call_name
+                target = _format_call_target(obj_text, call_name)
                 if target not in seen_calls:
                     seen_calls.add(target)
                     calls.append(target)
@@ -311,7 +363,7 @@ class JavaAstParser:
 
         body = node.child_by_field_name("body")
         methods: list[JavaMethod] = []
-        field_types = _extract_field_types(raw, body)
+        field_types, field_type_map = _extract_field_info(raw, body)
 
         if body is not None:
             for member in body.children:
@@ -393,6 +445,7 @@ class JavaAstParser:
                 is_test_class=is_test_class,
                 methods=tuple(methods),
                 field_types=field_types,
+                field_type_map=field_type_map,
             )
         )
 

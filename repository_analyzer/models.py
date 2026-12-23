@@ -97,6 +97,7 @@ class JavaClass:
     is_test_class: bool = False
     methods: tuple[JavaMethod, ...] = ()
     field_types: tuple[str, ...] = ()
+    field_type_map: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)

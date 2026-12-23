@@ -227,3 +227,57 @@ def test_typed_contract_edges_override_provenance_and_no_wildcard_clique() -> No
     d_wild = compute_impact_distances(gw, {"com.auth.AuthProvider"}, max_hops=3, include_wildcard_edges=True)
     assert "com.api.HealthController" in d_wild
 
+
+def test_field_receiver_mapping_resolves_this_field_and_prevents_false_collision() -> None:
+    files = [
+        parse_java_source(
+            "package com.auth;\npublic class AuthService {\n  public boolean verify(String t) { return true; }\n}\n",
+            "src/main/java/com/auth/AuthService.java",
+        ),
+        parse_java_source(
+            "package com.auth;\npublic class UnrelatedVerifier {\n  public boolean verify(String t) { return false; }\n}\n",
+            "src/main/java/com/auth/UnrelatedVerifier.java",
+        ),
+        parse_java_source(
+            "package com.auth;\npublic class AuthController {\n"
+            "  private final AuthService authService;\n"
+            "  public AuthController(AuthService authService) { this.authService = authService; }\n"
+            "  public boolean check(String t) { return this.authService.verify(t); }\n"
+            "}\n",
+            "src/main/java/com/auth/AuthController.java",
+        ),
+        parse_java_source(
+            "package com.auth;\npublic class BaseHandler {\n  protected void validate(String t) {}\n}\n",
+            "src/main/java/com/auth/BaseHandler.java",
+        ),
+        parse_java_source(
+            "package com.auth;\npublic class UnrelatedValidator {\n  public void validate(String t) {}\n}\n",
+            "src/main/java/com/auth/UnrelatedValidator.java",
+        ),
+        parse_java_source(
+            "package com.auth;\npublic class SubHandler extends BaseHandler {\n"
+            "  private AuthService svc;\n"
+            "  public boolean handle(String t) { super.validate(t); return svc.verify(t); }\n"
+            "}\n",
+            "src/main/java/com/auth/SubHandler.java",
+        ),
+    ]
+
+    ctrl = files[2].classes[0]
+    assert dict(ctrl.field_type_map) == {"authService": "AuthService"}
+    assert "this.authService.verify" in {m.name: m for m in ctrl.methods}["check"].calls
+
+    g = build_dependency_graph(files)
+    edge = g["com.auth.AuthController"]["com.auth.AuthService"]
+    assert "calls" in edge["edge_types"]
+    assert edge["provenance"] == "syntax_direct"
+    # Duplicate bare `verify` must NOT heuristically attach to UnrelatedVerifier
+    assert not g.has_edge("com.auth.AuthController", "com.auth.UnrelatedVerifier")
+
+    # Bare field receiver `svc.verify(t)` and `super.validate(t)` resolve cleanly with zero false collision
+    assert "calls" in g["com.auth.SubHandler"]["com.auth.AuthService"]["edge_types"]
+    assert g["com.auth.SubHandler"]["com.auth.AuthService"]["provenance"] == "syntax_direct"
+    assert not g.has_edge("com.auth.SubHandler", "com.auth.UnrelatedVerifier")
+    assert "calls" in g["com.auth.SubHandler"]["com.auth.BaseHandler"]["edge_types"]
+    assert not g.has_edge("com.auth.SubHandler", "com.auth.UnrelatedValidator")
+
