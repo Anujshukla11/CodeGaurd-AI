@@ -3,6 +3,7 @@
 from ml.test_ranking.ranker import (
     STRATEGIES,
     LearnedTestRanker,
+    PointwiseTestRanker,
     RankedTestDecision,
     TestCandidate,
     rank_tests,
@@ -12,8 +13,10 @@ from ml.test_ranking.ranker import (
 __all__ = [
     "STRATEGIES",
     "LearnedTestRanker",
+    "PointwiseTestRanker",
     "RankedTestDecision",
     "TestCandidate",
     "rank_tests",
     "score_candidate",
 ]
+

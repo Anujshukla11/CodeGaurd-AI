@@ -64,6 +64,7 @@ def test_simulate_flaky_suite_outcomes_flags_simulation_and_preserves_faults() -
         flakiness_prevalence=0.20,
         empirical_fail_rates=np.array([0.5, 0.8]),
         seed=7,
+        allow_flaky_fault_tests=False,
     )
     sim2 = simulate_flaky_suite_outcomes(
         test_names=tests,
@@ -71,9 +72,45 @@ def test_simulate_flaky_suite_outcomes_flags_simulation_and_preserves_faults() -
         flakiness_prevalence=0.20,
         empirical_fail_rates=np.array([0.5, 0.8]),
         seed=7,
+        allow_flaky_fault_tests=False,
     )
     assert sim1.is_simulated is True
+    assert sim1.scenario_name == "clean_separation_ref"
     assert sim1.flaky_candidate_tests == sim2.flaky_candidate_tests
     assert sim1.flaky_failed_tests == sim2.flaky_failed_tests
     assert sim1.flaky_candidate_tests.isdisjoint(faults)
     assert sim1.true_reliability_q["t0"] == 1.0
+
+
+def test_simulate_flaky_overlap_and_adversarial_fault_flaky_modes() -> None:
+    tests = [f"t{i}" for i in range(20)]
+    faults = {"t0", "t1", "t2"}
+
+    # Adversarial mode with fault_flaky_rate=1.0 guarantees all fault tests can be flaky
+    adv = simulate_flaky_suite_outcomes(
+        test_names=tests,
+        true_fault_tests=faults,
+        flakiness_prevalence=0.10,
+        empirical_fail_rates=np.array([0.3]),
+        seed=42,
+        fault_flaky_rate=1.0,
+    )
+    assert adv.scenario_name == "adversarial_fault_flaky"
+    assert adv.allow_flaky_fault_tests is True
+    assert adv.flaky_fault_tests == frozenset(faults)
+    for ft in faults:
+        assert adv.true_reliability_q[ft] == pytest.approx(0.7)
+    # Fault tests still count as true faults, not false-alarm flaky_failed_tests
+    assert adv.flaky_failed_tests.isdisjoint(faults)
+
+    # Default uniform_overlap allows fault tests into the flaky draw pool
+    uni = simulate_flaky_suite_outcomes(
+        test_names=tests,
+        true_fault_tests=faults,
+        flakiness_prevalence=1.0,
+        empirical_fail_rates=np.array([0.2]),
+        seed=42,
+    )
+    assert uni.scenario_name == "uniform_overlap"
+    assert uni.flaky_fault_tests == frozenset(faults)
+

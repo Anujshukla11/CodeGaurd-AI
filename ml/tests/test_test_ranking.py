@@ -50,3 +50,41 @@ def test_learned_test_ranker_fit_and_rank() -> None:
     ]
     ranked = ranker.rank(test_cands)
     assert [r.test_name for r in ranked] == ["high", "low"]
+
+
+def test_pointwise_ranker_feature_subsetting_and_cost_modes() -> None:
+    from ml.test_ranking import PointwiseTestRanker
+
+    # Restrict strictly to static-only columns (`coverage_score` excluded!)
+    ranker = PointwiseTestRanker(
+        model_type="logistic_regression",
+        feature_columns=("relevance_i", "log_duration"),
+        random_state=42,
+    )
+    cands = [
+        TestCandidate("a", relevance_i=0.9, risk_r=1.0, reliability_q=1.0, duration_d=0.5, coverage_score=0.0),
+        TestCandidate("b", relevance_i=0.1, risk_r=1.0, reliability_q=1.0, duration_d=2.0, coverage_score=1.0),
+    ] * 4
+    X = ranker.candidates_to_frame(cands)
+    assert list(X.columns) == ["relevance_i", "log_duration"]
+    ranker.fit(cands, [1, 0] * 4)
+
+    for mode in ("none", "raw", "dampened"):
+        out = ranker.rank(cands[:2], cost_mode=mode)
+        assert out[0].strategy == f"pointwise_logistic_regression_{mode}"
+        assert out[0].test_name == "a"
+
+    with pytest.raises(ValueError):
+        PointwiseTestRanker(feature_columns=("nonexistent_col",))
+    with pytest.raises(ValueError):
+        ranker.rank(cands[:2], cost_mode="invalid")
+
+    # Hybrid static+coverage heuristic gives coverage_score parity
+    h_ranked = rank_tests(
+        [
+            TestCandidate("static_low_cov_hi", relevance_i=0.0, risk_r=1.0, reliability_q=1.0, duration_d=1.0, coverage_score=1.0),
+            TestCandidate("static_low_cov_lo", relevance_i=0.2, risk_r=1.0, reliability_q=1.0, duration_d=1.0, coverage_score=0.0),
+        ],
+        strategy="hybrid_static_cov",
+    )
+    assert h_ranked[0].test_name == "static_low_cov_hi"
