@@ -1,9 +1,8 @@
 # Next Steps
 
-## Paused For `T-017` Review (Do Not Start `T-018` / `T-020` Until Approved)
+## Paused For `T-018` Review (Do Not Start `T-020` Until Approved)
 
-1. **Review `T-017` Findings:** Check `szz_v1_vs_v2_audit.json` (residual `19.2x` size confound, `45` dropped / `23` added, `Csv 086f434320e6` false-negative trade-off), 3-protocol `EXP-R-002` trade-offs (`4/5` per-project chronological splits are low power with `1–3` test positives; `CP-FoldPR=0.7267` all / `0.6670` `no_bulk` at `17.6%` sampled rate vs `0.90%–1.80%` natural rate), and confirm final `R(c)` evaluation protocol preference.
-2. **Next Approved Task — `T-018` (`RESEARCH-CRITICAL`, P0):**
-   - Fix `ISS-003` (`static_only` vs `static_plus_coverage` apples-to-apples grid, dampened cost norm, no fix-patch `R(c)` input) & `ISS-004` (adversarial overlapping flaky fault tests + historical fault catches for `history_only`).
-   - Run `EXP-P-002` & `EXP-P-SIM-002` with paired Wilcoxon signed-rank tests + bootstrap CIs while keeping `EXP-P-001` intact.
-3. **After `T-018` — `T-020` (`architecture_intelligence/` foundation, unblocked by `T-016`).**
+1. **Review `T-018` Results:** Inspect `EXP-R-002` held-out fold audit (`exp_r_002_fold_audit.json`), `EXP-P-002` matched `static_only` vs `static_plus_coverage` tables, and `EXP-P-SIM-002` `S0`/`S1`/`S2` sensitivity + Holm-adjusted paired tests in [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md) and [EVALUATION_RESULTS.md](EVALUATION_RESULTS.md).
+2. **Next Pending Approval — `T-020` (`CORE-FOUNDATION`, P0):**
+   - Build lean `architecture_intelligence/` reusing `repository_analyzer/` v2 (`T-016`): separated structural/contract/test/`co_change` layers, `Ca`/`Ce`/Instability/centrality metrics, typed propagation paths, and 3 distinct risks (`Component`, `Change`, `Propagation`).
+3. **Subsequent Queue:** `T-019` (`Q(t)` sequential CI updater + `ML_METHODOLOGY.md`) → `T-021` (`RQ5` architecture ablation) → `T-022` (`change_planner/` + `plan-vs-diff`) → `T-023` (`failure_analysis/` + `explainability/`).

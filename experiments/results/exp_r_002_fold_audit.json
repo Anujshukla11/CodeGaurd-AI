@@ -1,0 +1,1378 @@
+{
+  "experiment_id": "EXP-R-002-FOLD-AUDIT",
+  "note": "Exact held-out per-project GroupKFold metrics reproducing exp_r_002.yaml (seed=42) without modifying exp_r_002_results.json",
+  "variants": {
+    "all_commits": {
+      "variant": "all_commits",
+      "n_commits": 1132,
+      "n_buggy": 199,
+      "positive_rate": 0.17579505300353357,
+      "feature_sets": {
+        "diff_only": {
+          "churn_heuristic": {
+            "macro_mean_pr_auc": 0.5279276105272891,
+            "macro_mean_roc_auc": 0.8501558330234014,
+            "folds": [
+              {
+                "held_out_project": "Cli",
+                "n_test": 182,
+                "n_pos": 39,
+                "positive_rate": 0.21428571428571427,
+                "pr_auc": 0.5609677527786195,
+                "roc_auc": 0.8234714003944773,
+                "brier_score": 0.21154066053168671,
+                "ece": 0.2125224959432755
+              },
+              {
+                "held_out_project": "Codec",
+                "n_test": 166,
+                "n_pos": 19,
+                "positive_rate": 0.1144578313253012,
+                "pr_auc": 0.6449041137195604,
+                "roc_auc": 0.9464733261725743,
+                "brier_score": 0.11314554313482654,
+                "ece": 0.11341984573049516
+              },
+              {
+                "held_out_project": "Csv",
+                "n_test": 174,
+                "n_pos": 24,
+                "positive_rate": 0.13793103448275862,
+                "pr_auc": 0.4710161259385014,
+                "roc_auc": 0.8195833333333333,
+                "brier_score": 0.13748847921888588,
+                "ece": 0.13748051827478638
+              },
+              {
+                "held_out_project": "Lang",
+                "n_test": 439,
+                "n_pos": 91,
+                "positive_rate": 0.2072892938496583,
+                "pr_auc": 0.5881256755208311,
+                "roc_auc": 0.8528956675508399,
+                "brier_score": 0.207589348190012,
+                "ece": 0.2081314924870843
+              },
+              {
+                "held_out_project": "Time",
+                "n_test": 171,
+                "n_pos": 26,
+                "positive_rate": 0.15204678362573099,
+                "pr_auc": 0.3746243846789331,
+                "roc_auc": 0.8083554376657826,
+                "brier_score": 0.15878992988847443,
+                "ece": 0.16686462399545954
+              }
+            ]
+          },
+          "logreg_balanced_sigmoid": {
+            "macro_mean_pr_auc": 0.5348990017401212,
+            "macro_mean_roc_auc": 0.8359784633241685,
+            "folds": [
+              {
+                "held_out_project": "Cli",
+                "n_test": 182,
+                "n_pos": 39,
+                "positive_rate": 0.21428571428571427,
+                "pr_auc": 0.5863123700140197,
+                "roc_auc": 0.8375470683162991,
+                "brier_score": 0.14341058587993513,
+                "ece": 0.13361742540933802
+              },
+              {
+                "held_out_project": "Codec",
+                "n_test": 166,
+                "n_pos": 19,
+                "positive_rate": 0.1144578313253012,
+                "pr_auc": 0.5700441034602359,
+                "roc_auc": 0.8854278553526673,
+                "brier_score": 0.07440408309306405,
+                "ece": 0.09698093028928344
+              },
+              {
+                "held_out_project": "Csv",
+                "n_test": 174,
+                "n_pos": 24,
+                "positive_rate": 0.13793103448275862,
+                "pr_auc": 0.4524076671187467,
+                "roc_auc": 0.8283333333333333,
+                "brier_score": 0.10337540029931798,
+                "ece": 0.06733258482598477
+              },
+              {
+                "held_out_project": "Lang",
+                "n_test": 439,
+                "n_pos": 91,
+                "positive_rate": 0.2072892938496583,
+                "pr_auc": 0.5943671914525528,
+                "roc_auc": 0.8447644309713276,
+                "brier_score": 0.12984369731608766,
+                "ece": 0.041418297861644096
+              },
+              {
+                "held_out_project": "Time",
+                "n_test": 171,
+                "n_pos": 26,
+                "positive_rate": 0.15204678362573099,
+                "pr_auc": 0.471363676655051,
+                "roc_auc": 0.7838196286472149,
+                "brier_score": 0.11583240100767599,
+                "ece": 0.100754953874869
+              }
+            ]
+          },
+          "rf_balanced_sigmoid": {
+            "macro_mean_pr_auc": 0.6993379413555492,
+            "macro_mean_roc_auc": 0.9130563193368681,
+            "folds": [
+              {
+                "held_out_project": "Cli",
+                "n_test": 182,
+                "n_pos": 39,
+                "positive_rate": 0.21428571428571427,
+                "pr_auc": 0.8060894724879903,
+                "roc_auc": 0.9404697866236328,
+                "brier_score": 0.1026500685476154,
+                "ece": 0.08413508059204336
+              },
+              {
+                "held_out_project": "Codec",
+                "n_test": 166,
+                "n_pos": 19,
+                "positive_rate": 0.1144578313253012,
+                "pr_auc": 0.7561913401572518,
+                "roc_auc": 0.9638381668456857,
+                "brier_score": 0.05067793396089771,
+                "ece": 0.06641868877275699
+              },
+              {
+                "held_out_project": "Csv",
+                "n_test": 174,
+                "n_pos": 24,
+                "positive_rate": 0.13793103448275862,
+                "pr_auc": 0.5987363735496043,
+                "roc_auc": 0.8738888888888888,
+                "brier_score": 0.08336110115774906,
+                "ece": 0.043245631902474276
+              },
+              {
+                "held_out_project": "Lang",
+                "n_test": 439,
+                "n_pos": 91,
+                "positive_rate": 0.2072892938496583,
+                "pr_auc": 0.6787533919116626,
+                "roc_auc": 0.8756789187823669,
+                "brier_score": 0.11181421711427864,
+                "ece": 0.0367717618535632
+              },
+              {
+                "held_out_project": "Time",
+                "n_test": 171,
+                "n_pos": 26,
+                "positive_rate": 0.15204678362573099,
+                "pr_auc": 0.6569191286712367,
+                "roc_auc": 0.9114058355437665,
+                "brier_score": 0.10000665082194118,
+                "ece": 0.11157079788917633
+              }
+            ]
+          },
+          "hist_gbdt_sigmoid": {
+            "macro_mean_pr_auc": 0.6568026625634115,
+            "macro_mean_roc_auc": 0.9125192647908389,
+            "folds": [
+              {
+                "held_out_project": "Cli",
+                "n_test": 182,
+                "n_pos": 39,
+                "positive_rate": 0.21428571428571427,
+                "pr_auc": 0.8122423297591653,
+                "roc_auc": 0.9458490227720997,
+                "brier_score": 0.10217388276367956,
+                "ece": 0.10785669142842844
+              },
+              {
+                "held_out_project": "Codec",
+                "n_test": 166,
+                "n_pos": 19,
+                "positive_rate": 0.1144578313253012,
+                "pr_auc": 0.7293123750814572,
+                "roc_auc": 0.9581095596133189,
+                "brier_score": 0.055533133389720095,
+                "ece": 0.06310369557166148
+              },
+              {
+                "held_out_project": "Csv",
+                "n_test": 174,
+                "n_pos": 24,
+                "positive_rate": 0.13793103448275862,
+                "pr_auc": 0.5872484396043977,
+                "roc_auc": 0.8883333333333333,
+                "brier_score": 0.0846842593257886,
+                "ece": 0.044454348583198806
+              },
+              {
+                "held_out_project": "Lang",
+                "n_test": 439,
+                "n_pos": 91,
+                "positive_rate": 0.2072892938496583,
+                "pr_auc": 0.643948067518243,
+                "roc_auc": 0.8817102437792093,
+                "brier_score": 0.11117236281408985,
+                "ece": 0.039052906214100486
+              },
+              {
+                "held_out_project": "Time",
+                "n_test": 171,
+                "n_pos": 26,
+                "positive_rate": 0.15204678362573099,
+                "pr_auc": 0.5112621008537943,
+                "roc_auc": 0.8885941644562334,
+                "brier_score": 0.10701991930407559,
+                "ece": 0.10342635973402357
+              }
+            ]
+          }
+        },
+        "diff_plus_repo_commit_history": {
+          "churn_heuristic": {
+            "macro_mean_pr_auc": 0.5279276105272891,
+            "macro_mean_roc_auc": 0.8501558330234014,
+            "folds": [
+              {
+                "held_out_project": "Cli",
+                "n_test": 182,
+                "n_pos": 39,
+                "positive_rate": 0.21428571428571427,
+                "pr_auc": 0.5609677527786195,
+                "roc_auc": 0.8234714003944773,
+                "brier_score": 0.21154066053168671,
+                "ece": 0.2125224959432755
+              },
+              {
+                "held_out_project": "Codec",
+                "n_test": 166,
+                "n_pos": 19,
+                "positive_rate": 0.1144578313253012,
+                "pr_auc": 0.6449041137195604,
+                "roc_auc": 0.9464733261725743,
+                "brier_score": 0.11314554313482654,
+                "ece": 0.11341984573049516
+              },
+              {
+                "held_out_project": "Csv",
+                "n_test": 174,
+                "n_pos": 24,
+                "positive_rate": 0.13793103448275862,
+                "pr_auc": 0.4710161259385014,
+                "roc_auc": 0.8195833333333333,
+                "brier_score": 0.13748847921888588,
+                "ece": 0.13748051827478638
+              },
+              {
+                "held_out_project": "Lang",
+                "n_test": 439,
+                "n_pos": 91,
+                "positive_rate": 0.2072892938496583,
+                "pr_auc": 0.5881256755208311,
+                "roc_auc": 0.8528956675508399,
+                "brier_score": 0.207589348190012,
+                "ece": 0.2081314924870843
+              },
+              {
+                "held_out_project": "Time",
+                "n_test": 171,
+                "n_pos": 26,
+                "positive_rate": 0.15204678362573099,
+                "pr_auc": 0.3746243846789331,
+                "roc_auc": 0.8083554376657826,
+                "brier_score": 0.15878992988847443,
+                "ece": 0.16686462399545954
+              }
+            ]
+          },
+          "logreg_balanced_sigmoid": {
+            "macro_mean_pr_auc": 0.5410954484590614,
+            "macro_mean_roc_auc": 0.8428198923247786,
+            "folds": [
+              {
+                "held_out_project": "Cli",
+                "n_test": 182,
+                "n_pos": 39,
+                "positive_rate": 0.21428571428571427,
+                "pr_auc": 0.5835373616482458,
+                "roc_auc": 0.8300161377084454,
+                "brier_score": 0.1417306067376527,
+                "ece": 0.06139510446786245
+              },
+              {
+                "held_out_project": "Codec",
+                "n_test": 166,
+                "n_pos": 19,
+                "positive_rate": 0.1144578313253012,
+                "pr_auc": 0.5758921877342928,
+                "roc_auc": 0.9248120300751879,
+                "brier_score": 0.07261686675896067,
+                "ece": 0.06632408993043393
+              },
+              {
+                "held_out_project": "Csv",
+                "n_test": 174,
+                "n_pos": 24,
+                "positive_rate": 0.13793103448275862,
+                "pr_auc": 0.41606182546848725,
+                "roc_auc": 0.8163888888888888,
+                "brier_score": 0.10307827064996752,
+                "ece": 0.060352193748923505
+              },
+              {
+                "held_out_project": "Lang",
+                "n_test": 439,
+                "n_pos": 91,
+                "positive_rate": 0.2072892938496583,
+                "pr_auc": 0.6082155845858547,
+                "roc_auc": 0.8346595932802829,
+                "brier_score": 0.12834241036202007,
+                "ece": 0.06812435945446561
+              },
+              {
+                "held_out_project": "Time",
+                "n_test": 171,
+                "n_pos": 26,
+                "positive_rate": 0.15204678362573099,
+                "pr_auc": 0.5217702828584264,
+                "roc_auc": 0.8082228116710877,
+                "brier_score": 0.10072461516126097,
+                "ece": 0.08254504028365577
+              }
+            ]
+          },
+          "rf_balanced_sigmoid": {
+            "macro_mean_pr_auc": 0.7276034170087564,
+            "macro_mean_roc_auc": 0.9215754465370247,
+            "folds": [
+              {
+                "held_out_project": "Cli",
+                "n_test": 182,
+                "n_pos": 39,
+                "positive_rate": 0.21428571428571427,
+                "pr_auc": 0.8109884596554467,
+                "roc_auc": 0.9413663259817107,
+                "brier_score": 0.09232717936538509,
+                "ece": 0.06010936758695555
+              },
+              {
+                "held_out_project": "Codec",
+                "n_test": 166,
+                "n_pos": 19,
+                "positive_rate": 0.1144578313253012,
+                "pr_auc": 0.8014814748194248,
+                "roc_auc": 0.9731471535982814,
+                "brier_score": 0.04579252358529403,
+                "ece": 0.05130943599029327
+              },
+              {
+                "held_out_project": "Csv",
+                "n_test": 174,
+                "n_pos": 24,
+                "positive_rate": 0.13793103448275862,
+                "pr_auc": 0.6248159218918161,
+                "roc_auc": 0.8797222222222223,
+                "brier_score": 0.0829605055347943,
+                "ece": 0.057554648095658884
+              },
+              {
+                "held_out_project": "Lang",
+                "n_test": 439,
+                "n_pos": 91,
+                "positive_rate": 0.2072892938496583,
+                "pr_auc": 0.6835895010094754,
+                "roc_auc": 0.8889730958696476,
+                "brier_score": 0.10810446736842573,
+                "ece": 0.04509212386847478
+              },
+              {
+                "held_out_project": "Time",
+                "n_test": 171,
+                "n_pos": 26,
+                "positive_rate": 0.15204678362573099,
+                "pr_auc": 0.7171417276676187,
+                "roc_auc": 0.9246684350132626,
+                "brier_score": 0.07515707691666719,
+                "ece": 0.0592639268185318
+              }
+            ]
+          },
+          "hist_gbdt_sigmoid": {
+            "macro_mean_pr_auc": 0.7005679846164218,
+            "macro_mean_roc_auc": 0.9253471310759359,
+            "folds": [
+              {
+                "held_out_project": "Cli",
+                "n_test": 182,
+                "n_pos": 39,
+                "positive_rate": 0.21428571428571427,
+                "pr_auc": 0.8327873876872296,
+                "roc_auc": 0.9533799533799534,
+                "brier_score": 0.09054987867536181,
+                "ece": 0.09267762710251387
+              },
+              {
+                "held_out_project": "Codec",
+                "n_test": 166,
+                "n_pos": 19,
+                "positive_rate": 0.1144578313253012,
+                "pr_auc": 0.6879961741194747,
+                "roc_auc": 0.9534550662370211,
+                "brier_score": 0.060508459563028395,
+                "ece": 0.08588771883404583
+              },
+              {
+                "held_out_project": "Csv",
+                "n_test": 174,
+                "n_pos": 24,
+                "positive_rate": 0.13793103448275862,
+                "pr_auc": 0.6121047993162037,
+                "roc_auc": 0.8988888888888888,
+                "brier_score": 0.08343439586349768,
+                "ece": 0.07556977735084539
+              },
+              {
+                "held_out_project": "Lang",
+                "n_test": 439,
+                "n_pos": 91,
+                "positive_rate": 0.2072892938496583,
+                "pr_auc": 0.6510066331132145,
+                "roc_auc": 0.890773020083365,
+                "brier_score": 0.10874196819364643,
+                "ece": 0.04901820607625576
+              },
+              {
+                "held_out_project": "Time",
+                "n_test": 171,
+                "n_pos": 26,
+                "positive_rate": 0.15204678362573099,
+                "pr_auc": 0.7189449288459865,
+                "roc_auc": 0.930238726790451,
+                "brier_score": 0.07139592796592825,
+                "ece": 0.051187927278955304
+              }
+            ]
+          }
+        },
+        "diff_plus_full_history_latency_safe": {
+          "churn_heuristic": {
+            "macro_mean_pr_auc": 0.5279276105272891,
+            "macro_mean_roc_auc": 0.8501558330234014,
+            "folds": [
+              {
+                "held_out_project": "Cli",
+                "n_test": 182,
+                "n_pos": 39,
+                "positive_rate": 0.21428571428571427,
+                "pr_auc": 0.5609677527786195,
+                "roc_auc": 0.8234714003944773,
+                "brier_score": 0.21154066053168671,
+                "ece": 0.2125224959432755
+              },
+              {
+                "held_out_project": "Codec",
+                "n_test": 166,
+                "n_pos": 19,
+                "positive_rate": 0.1144578313253012,
+                "pr_auc": 0.6449041137195604,
+                "roc_auc": 0.9464733261725743,
+                "brier_score": 0.11314554313482654,
+                "ece": 0.11341984573049516
+              },
+              {
+                "held_out_project": "Csv",
+                "n_test": 174,
+                "n_pos": 24,
+                "positive_rate": 0.13793103448275862,
+                "pr_auc": 0.4710161259385014,
+                "roc_auc": 0.8195833333333333,
+                "brier_score": 0.13748847921888588,
+                "ece": 0.13748051827478638
+              },
+              {
+                "held_out_project": "Lang",
+                "n_test": 439,
+                "n_pos": 91,
+                "positive_rate": 0.2072892938496583,
+                "pr_auc": 0.5881256755208311,
+                "roc_auc": 0.8528956675508399,
+                "brier_score": 0.207589348190012,
+                "ece": 0.2081314924870843
+              },
+              {
+                "held_out_project": "Time",
+                "n_test": 171,
+                "n_pos": 26,
+                "positive_rate": 0.15204678362573099,
+                "pr_auc": 0.3746243846789331,
+                "roc_auc": 0.8083554376657826,
+                "brier_score": 0.15878992988847443,
+                "ece": 0.16686462399545954
+              }
+            ]
+          },
+          "logreg_balanced_sigmoid": {
+            "macro_mean_pr_auc": 0.5432717697037228,
+            "macro_mean_roc_auc": 0.839898380341441,
+            "folds": [
+              {
+                "held_out_project": "Cli",
+                "n_test": 182,
+                "n_pos": 39,
+                "positive_rate": 0.21428571428571427,
+                "pr_auc": 0.5805563473837512,
+                "roc_auc": 0.8142370450062758,
+                "brier_score": 0.14417599340576756,
+                "ece": 0.06663124472928314
+              },
+              {
+                "held_out_project": "Codec",
+                "n_test": 166,
+                "n_pos": 19,
+                "positive_rate": 0.1144578313253012,
+                "pr_auc": 0.5955544521873295,
+                "roc_auc": 0.9276763336913713,
+                "brier_score": 0.07385394981901705,
+                "ece": 0.09284604705781763
+              },
+              {
+                "held_out_project": "Csv",
+                "n_test": 174,
+                "n_pos": 24,
+                "positive_rate": 0.13793103448275862,
+                "pr_auc": 0.41479402038138286,
+                "roc_auc": 0.8169444444444445,
+                "brier_score": 0.10467452238279938,
+                "ece": 0.05544618272772968
+              },
+              {
+                "held_out_project": "Lang",
+                "n_test": 439,
+                "n_pos": 91,
+                "positive_rate": 0.2072892938496583,
+                "pr_auc": 0.6036854420589095,
+                "roc_auc": 0.8318807629152457,
+                "brier_score": 0.12906796045847363,
+                "ece": 0.06632163366071223
+              },
+              {
+                "held_out_project": "Time",
+                "n_test": 171,
+                "n_pos": 26,
+                "positive_rate": 0.15204678362573099,
+                "pr_auc": 0.5217685865072407,
+                "roc_auc": 0.8087533156498674,
+                "brier_score": 0.10065396801313992,
+                "ece": 0.08300195338982971
+              }
+            ]
+          },
+          "rf_balanced_sigmoid": {
+            "macro_mean_pr_auc": 0.7266802788077881,
+            "macro_mean_roc_auc": 0.9201366139394997,
+            "folds": [
+              {
+                "held_out_project": "Cli",
+                "n_test": 182,
+                "n_pos": 39,
+                "positive_rate": 0.21428571428571427,
+                "pr_auc": 0.8155997533721052,
+                "roc_auc": 0.9379594764210148,
+                "brier_score": 0.09545825481914585,
+                "ece": 0.07450584637048827
+              },
+              {
+                "held_out_project": "Codec",
+                "n_test": 166,
+                "n_pos": 19,
+                "positive_rate": 0.1144578313253012,
+                "pr_auc": 0.8335208570947417,
+                "roc_auc": 0.9738632295023273,
+                "brier_score": 0.04663701244224108,
+                "ece": 0.07628392178433945
+              },
+              {
+                "held_out_project": "Csv",
+                "n_test": 174,
+                "n_pos": 24,
+                "positive_rate": 0.13793103448275862,
+                "pr_auc": 0.5967595307072265,
+                "roc_auc": 0.8808333333333334,
+                "brier_score": 0.08441181517909725,
+                "ece": 0.054576608229904275
+              },
+              {
+                "held_out_project": "Lang",
+                "n_test": 439,
+                "n_pos": 91,
+                "positive_rate": 0.2072892938496583,
+                "pr_auc": 0.6862170352453721,
+                "roc_auc": 0.88654161930024,
+                "brier_score": 0.10889048703271706,
+                "ece": 0.04416852752337753
+              },
+              {
+                "held_out_project": "Time",
+                "n_test": 171,
+                "n_pos": 26,
+                "positive_rate": 0.15204678362573099,
+                "pr_auc": 0.7013042176194948,
+                "roc_auc": 0.9214854111405836,
+                "brier_score": 0.0772554900387178,
+                "ece": 0.062343512163840285
+              }
+            ]
+          },
+          "hist_gbdt_sigmoid": {
+            "macro_mean_pr_auc": 0.7169250211707537,
+            "macro_mean_roc_auc": 0.9250853230730278,
+            "folds": [
+              {
+                "held_out_project": "Cli",
+                "n_test": 182,
+                "n_pos": 39,
+                "positive_rate": 0.21428571428571427,
+                "pr_auc": 0.8381276363813029,
+                "roc_auc": 0.9497937959476421,
+                "brier_score": 0.09778171719307872,
+                "ece": 0.08507418385983095
+              },
+              {
+                "held_out_project": "Codec",
+                "n_test": 166,
+                "n_pos": 19,
+                "positive_rate": 0.1144578313253012,
+                "pr_auc": 0.7649896118727357,
+                "roc_auc": 0.9559613319011815,
+                "brier_score": 0.05985532612342272,
+                "ece": 0.0786652379944922
+              },
+              {
+                "held_out_project": "Csv",
+                "n_test": 174,
+                "n_pos": 24,
+                "positive_rate": 0.13793103448275862,
+                "pr_auc": 0.5666004190498057,
+                "roc_auc": 0.8869444444444444,
+                "brier_score": 0.08980806904452526,
+                "ece": 0.06463443151292145
+              },
+              {
+                "held_out_project": "Lang",
+                "n_test": 439,
+                "n_pos": 91,
+                "positive_rate": 0.2072892938496583,
+                "pr_auc": 0.666390241910244,
+                "roc_auc": 0.8932044966527725,
+                "brier_score": 0.1067792016672354,
+                "ece": 0.04024877484868265
+              },
+              {
+                "held_out_project": "Time",
+                "n_test": 171,
+                "n_pos": 26,
+                "positive_rate": 0.15204678362573099,
+                "pr_auc": 0.7485171966396801,
+                "roc_auc": 0.9395225464190982,
+                "brier_score": 0.06885460521756348,
+                "ece": 0.09215100157448544
+              }
+            ]
+          }
+        }
+      }
+    },
+    "no_bulk_commits": {
+      "variant": "no_bulk_commits",
+      "n_commits": 1052,
+      "n_buggy": 152,
+      "positive_rate": 0.1444866920152091,
+      "feature_sets": {
+        "diff_only": {
+          "churn_heuristic": {
+            "macro_mean_pr_auc": 0.42700725904500986,
+            "macro_mean_roc_auc": 0.8307176283943913,
+            "folds": [
+              {
+                "held_out_project": "Cli",
+                "n_test": 170,
+                "n_pos": 31,
+                "positive_rate": 0.18235294117647058,
+                "pr_auc": 0.4591654465863392,
+                "roc_auc": 0.8027384543977721,
+                "brier_score": 0.14437949696737898,
+                "ece": 0.1347818406641936
+              },
+              {
+                "held_out_project": "Codec",
+                "n_test": 156,
+                "n_pos": 14,
+                "positive_rate": 0.08974358974358974,
+                "pr_auc": 0.5812396928468357,
+                "roc_auc": 0.94341046277666,
+                "brier_score": 0.05312302626283273,
+                "ece": 0.03572803572803572
+              },
+              {
+                "held_out_project": "Csv",
+                "n_test": 170,
+                "n_pos": 22,
+                "positive_rate": 0.12941176470588237,
+                "pr_auc": 0.3925434911349992,
+                "roc_auc": 0.8100429975429975,
+                "brier_score": 0.10747157685861095,
+                "ece": 0.08870046517105341
+              },
+              {
+                "held_out_project": "Lang",
+                "n_test": 408,
+                "n_pos": 70,
+                "positive_rate": 0.1715686274509804,
+                "pr_auc": 0.46876483252386214,
+                "roc_auc": 0.8327345731191885,
+                "brier_score": 0.12627082563269143,
+                "ece": 0.09116735537190084
+              },
+              {
+                "held_out_project": "Time",
+                "n_test": 148,
+                "n_pos": 15,
+                "positive_rate": 0.10135135135135136,
+                "pr_auc": 0.2333228321330128,
+                "roc_auc": 0.7646616541353384,
+                "brier_score": 0.09083818011664778,
+                "ece": 0.053742932121310504
+              }
+            ]
+          },
+          "logreg_balanced_sigmoid": {
+            "macro_mean_pr_auc": 0.5073147136895185,
+            "macro_mean_roc_auc": 0.8841638905944397,
+            "folds": [
+              {
+                "held_out_project": "Cli",
+                "n_test": 170,
+                "n_pos": 31,
+                "positive_rate": 0.18235294117647058,
+                "pr_auc": 0.6475411471772166,
+                "roc_auc": 0.9011371547922952,
+                "brier_score": 0.11649759052959104,
+                "ece": 0.08542957778447197
+              },
+              {
+                "held_out_project": "Codec",
+                "n_test": 156,
+                "n_pos": 14,
+                "positive_rate": 0.08974358974358974,
+                "pr_auc": 0.7005713673109063,
+                "roc_auc": 0.9637826961770624,
+                "brier_score": 0.04994368737796844,
+                "ece": 0.08388020073033861
+              },
+              {
+                "held_out_project": "Csv",
+                "n_test": 170,
+                "n_pos": 22,
+                "positive_rate": 0.12941176470588237,
+                "pr_auc": 0.3539767698200362,
+                "roc_auc": 0.8275491400491402,
+                "brier_score": 0.10252314705940105,
+                "ece": 0.04900583300885758
+              },
+              {
+                "held_out_project": "Lang",
+                "n_test": 408,
+                "n_pos": 70,
+                "positive_rate": 0.1715686274509804,
+                "pr_auc": 0.5295980885023579,
+                "roc_auc": 0.8596787827557058,
+                "brier_score": 0.10725959275694197,
+                "ece": 0.05518311743475665
+              },
+              {
+                "held_out_project": "Time",
+                "n_test": 148,
+                "n_pos": 15,
+                "positive_rate": 0.10135135135135136,
+                "pr_auc": 0.3048861956370761,
+                "roc_auc": 0.8686716791979949,
+                "brier_score": 0.09429951281129985,
+                "ece": 0.07719782481531624
+              }
+            ]
+          },
+          "rf_balanced_sigmoid": {
+            "macro_mean_pr_auc": 0.5690996495152231,
+            "macro_mean_roc_auc": 0.9013147381466599,
+            "folds": [
+              {
+                "held_out_project": "Cli",
+                "n_test": 170,
+                "n_pos": 31,
+                "positive_rate": 0.18235294117647058,
+                "pr_auc": 0.6834981403705629,
+                "roc_auc": 0.9347876537479693,
+                "brier_score": 0.10297480446282406,
+                "ece": 0.07390248650783494
+              },
+              {
+                "held_out_project": "Codec",
+                "n_test": 156,
+                "n_pos": 14,
+                "positive_rate": 0.08974358974358974,
+                "pr_auc": 0.6110060996175739,
+                "roc_auc": 0.9627766599597586,
+                "brier_score": 0.04553300683685036,
+                "ece": 0.06865311365996639
+              },
+              {
+                "held_out_project": "Csv",
+                "n_test": 170,
+                "n_pos": 22,
+                "positive_rate": 0.12941176470588237,
+                "pr_auc": 0.5543582480268563,
+                "roc_auc": 0.8667076167076166,
+                "brier_score": 0.08263383725958463,
+                "ece": 0.04178991877403534
+              },
+              {
+                "held_out_project": "Lang",
+                "n_test": 408,
+                "n_pos": 70,
+                "positive_rate": 0.1715686274509804,
+                "pr_auc": 0.587449210169767,
+                "roc_auc": 0.8560862214708368,
+                "brier_score": 0.10835550182878559,
+                "ece": 0.060030743013413455
+              },
+              {
+                "held_out_project": "Time",
+                "n_test": 148,
+                "n_pos": 15,
+                "positive_rate": 0.10135135135135136,
+                "pr_auc": 0.40918654939135496,
+                "roc_auc": 0.8862155388471178,
+                "brier_score": 0.09259338294645877,
+                "ece": 0.1170888567255645
+              }
+            ]
+          },
+          "hist_gbdt_sigmoid": {
+            "macro_mean_pr_auc": 0.5273126579070901,
+            "macro_mean_roc_auc": 0.8968757636508731,
+            "folds": [
+              {
+                "held_out_project": "Cli",
+                "n_test": 170,
+                "n_pos": 31,
+                "positive_rate": 0.18235294117647058,
+                "pr_auc": 0.7131921904438039,
+                "roc_auc": 0.9380366674402413,
+                "brier_score": 0.1008511793060988,
+                "ece": 0.10651260703669252
+              },
+              {
+                "held_out_project": "Codec",
+                "n_test": 156,
+                "n_pos": 14,
+                "positive_rate": 0.08974358974358974,
+                "pr_auc": 0.5897159108344457,
+                "roc_auc": 0.9537223340040241,
+                "brier_score": 0.05048947071128264,
+                "ece": 0.058651381234605914
+              },
+              {
+                "held_out_project": "Csv",
+                "n_test": 170,
+                "n_pos": 22,
+                "positive_rate": 0.12941176470588237,
+                "pr_auc": 0.4953553164730575,
+                "roc_auc": 0.8725429975429976,
+                "brier_score": 0.08576981059204175,
+                "ece": 0.037009150288769575
+              },
+              {
+                "held_out_project": "Lang",
+                "n_test": 408,
+                "n_pos": 70,
+                "positive_rate": 0.1715686274509804,
+                "pr_auc": 0.5029978535409487,
+                "roc_auc": 0.859425190194421,
+                "brier_score": 0.10833291593787606,
+                "ece": 0.0314253930822166
+              },
+              {
+                "held_out_project": "Time",
+                "n_test": 148,
+                "n_pos": 15,
+                "positive_rate": 0.10135135135135136,
+                "pr_auc": 0.3353020182431947,
+                "roc_auc": 0.8606516290726818,
+                "brier_score": 0.09431708752157923,
+                "ece": 0.10569000906118386
+              }
+            ]
+          }
+        },
+        "diff_plus_repo_commit_history": {
+          "churn_heuristic": {
+            "macro_mean_pr_auc": 0.42700725904500986,
+            "macro_mean_roc_auc": 0.8307176283943913,
+            "folds": [
+              {
+                "held_out_project": "Cli",
+                "n_test": 170,
+                "n_pos": 31,
+                "positive_rate": 0.18235294117647058,
+                "pr_auc": 0.4591654465863392,
+                "roc_auc": 0.8027384543977721,
+                "brier_score": 0.14437949696737898,
+                "ece": 0.1347818406641936
+              },
+              {
+                "held_out_project": "Codec",
+                "n_test": 156,
+                "n_pos": 14,
+                "positive_rate": 0.08974358974358974,
+                "pr_auc": 0.5812396928468357,
+                "roc_auc": 0.94341046277666,
+                "brier_score": 0.05312302626283273,
+                "ece": 0.03572803572803572
+              },
+              {
+                "held_out_project": "Csv",
+                "n_test": 170,
+                "n_pos": 22,
+                "positive_rate": 0.12941176470588237,
+                "pr_auc": 0.3925434911349992,
+                "roc_auc": 0.8100429975429975,
+                "brier_score": 0.10747157685861095,
+                "ece": 0.08870046517105341
+              },
+              {
+                "held_out_project": "Lang",
+                "n_test": 408,
+                "n_pos": 70,
+                "positive_rate": 0.1715686274509804,
+                "pr_auc": 0.46876483252386214,
+                "roc_auc": 0.8327345731191885,
+                "brier_score": 0.12627082563269143,
+                "ece": 0.09116735537190084
+              },
+              {
+                "held_out_project": "Time",
+                "n_test": 148,
+                "n_pos": 15,
+                "positive_rate": 0.10135135135135136,
+                "pr_auc": 0.2333228321330128,
+                "roc_auc": 0.7646616541353384,
+                "brier_score": 0.09083818011664778,
+                "ece": 0.053742932121310504
+              }
+            ]
+          },
+          "logreg_balanced_sigmoid": {
+            "macro_mean_pr_auc": 0.506684787822649,
+            "macro_mean_roc_auc": 0.8749991005042881,
+            "folds": [
+              {
+                "held_out_project": "Cli",
+                "n_test": 170,
+                "n_pos": 31,
+                "positive_rate": 0.18235294117647058,
+                "pr_auc": 0.6420033481281631,
+                "roc_auc": 0.9025295892318403,
+                "brier_score": 0.11575189828434466,
+                "ece": 0.10405563895575684
+              },
+              {
+                "held_out_project": "Codec",
+                "n_test": 156,
+                "n_pos": 14,
+                "positive_rate": 0.08974358974358974,
+                "pr_auc": 0.7023645244219778,
+                "roc_auc": 0.9612676056338029,
+                "brier_score": 0.049239549107475473,
+                "ece": 0.09559209807256462
+              },
+              {
+                "held_out_project": "Csv",
+                "n_test": 170,
+                "n_pos": 22,
+                "positive_rate": 0.12941176470588237,
+                "pr_auc": 0.34634917562219164,
+                "roc_auc": 0.8117321867321867,
+                "brier_score": 0.10264672166968725,
+                "ece": 0.07547995585297615
+              },
+              {
+                "held_out_project": "Lang",
+                "n_test": 408,
+                "n_pos": 70,
+                "positive_rate": 0.1715686274509804,
+                "pr_auc": 0.5353454835027224,
+                "roc_auc": 0.8543533389687236,
+                "brier_score": 0.10750024252112095,
+                "ece": 0.04783594720259344
+              },
+              {
+                "held_out_project": "Time",
+                "n_test": 148,
+                "n_pos": 15,
+                "positive_rate": 0.10135135135135136,
+                "pr_auc": 0.30736140743818996,
+                "roc_auc": 0.8451127819548873,
+                "brier_score": 0.08617760168596193,
+                "ece": 0.0498168021576232
+              }
+            ]
+          },
+          "rf_balanced_sigmoid": {
+            "macro_mean_pr_auc": 0.649853629739819,
+            "macro_mean_roc_auc": 0.9135114219559128,
+            "folds": [
+              {
+                "held_out_project": "Cli",
+                "n_test": 170,
+                "n_pos": 31,
+                "positive_rate": 0.18235294117647058,
+                "pr_auc": 0.701595448646394,
+                "roc_auc": 0.9357159433743328,
+                "brier_score": 0.08885486412341272,
+                "ece": 0.06952566363066527
+              },
+              {
+                "held_out_project": "Codec",
+                "n_test": 156,
+                "n_pos": 14,
+                "positive_rate": 0.08974358974358974,
+                "pr_auc": 0.6715825840825841,
+                "roc_auc": 0.9688128772635815,
+                "brier_score": 0.04256482526287883,
+                "ece": 0.05701762085740806
+              },
+              {
+                "held_out_project": "Csv",
+                "n_test": 170,
+                "n_pos": 22,
+                "positive_rate": 0.12941176470588237,
+                "pr_auc": 0.6057641374772567,
+                "roc_auc": 0.8808353808353807,
+                "brier_score": 0.08172999269982843,
+                "ece": 0.0484016373295765
+              },
+              {
+                "held_out_project": "Lang",
+                "n_test": 408,
+                "n_pos": 70,
+                "positive_rate": 0.1715686274509804,
+                "pr_auc": 0.5925684688675346,
+                "roc_auc": 0.8739222316145394,
+                "brier_score": 0.10474653959110203,
+                "ece": 0.05103279690447835
+              },
+              {
+                "held_out_project": "Time",
+                "n_test": 148,
+                "n_pos": 15,
+                "positive_rate": 0.10135135135135136,
+                "pr_auc": 0.6777575096253257,
+                "roc_auc": 0.9082706766917293,
+                "brier_score": 0.0639753864743586,
+                "ece": 0.06546333074420448
+              }
+            ]
+          },
+          "hist_gbdt_sigmoid": {
+            "macro_mean_pr_auc": 0.6383875227392897,
+            "macro_mean_roc_auc": 0.9157830041251784,
+            "folds": [
+              {
+                "held_out_project": "Cli",
+                "n_test": 170,
+                "n_pos": 31,
+                "positive_rate": 0.18235294117647058,
+                "pr_auc": 0.7218745170151433,
+                "roc_auc": 0.9463912740775121,
+                "brier_score": 0.09090339044549783,
+                "ece": 0.09909035691491666
+              },
+              {
+                "held_out_project": "Codec",
+                "n_test": 156,
+                "n_pos": 14,
+                "positive_rate": 0.08974358974358974,
+                "pr_auc": 0.6846321593634472,
+                "roc_auc": 0.9592555331991952,
+                "brier_score": 0.05259431369904179,
+                "ece": 0.08130198774348792
+              },
+              {
+                "held_out_project": "Csv",
+                "n_test": 170,
+                "n_pos": 22,
+                "positive_rate": 0.12941176470588237,
+                "pr_auc": 0.5672302024824541,
+                "roc_auc": 0.8961916461916462,
+                "brier_score": 0.08135344716383174,
+                "ece": 0.08005053735171304
+              },
+              {
+                "held_out_project": "Lang",
+                "n_test": 408,
+                "n_pos": 70,
+                "positive_rate": 0.1715686274509804,
+                "pr_auc": 0.5644621709773161,
+                "roc_auc": 0.8793322062552832,
+                "brier_score": 0.10351493899220078,
+                "ece": 0.0409451686176037
+              },
+              {
+                "held_out_project": "Time",
+                "n_test": 148,
+                "n_pos": 15,
+                "positive_rate": 0.10135135135135136,
+                "pr_auc": 0.6537385638580882,
+                "roc_auc": 0.8977443609022556,
+                "brier_score": 0.06512069559209384,
+                "ece": 0.05020288801236192
+              }
+            ]
+          }
+        },
+        "diff_plus_full_history_latency_safe": {
+          "churn_heuristic": {
+            "macro_mean_pr_auc": 0.42700725904500986,
+            "macro_mean_roc_auc": 0.8307176283943913,
+            "folds": [
+              {
+                "held_out_project": "Cli",
+                "n_test": 170,
+                "n_pos": 31,
+                "positive_rate": 0.18235294117647058,
+                "pr_auc": 0.4591654465863392,
+                "roc_auc": 0.8027384543977721,
+                "brier_score": 0.14437949696737898,
+                "ece": 0.1347818406641936
+              },
+              {
+                "held_out_project": "Codec",
+                "n_test": 156,
+                "n_pos": 14,
+                "positive_rate": 0.08974358974358974,
+                "pr_auc": 0.5812396928468357,
+                "roc_auc": 0.94341046277666,
+                "brier_score": 0.05312302626283273,
+                "ece": 0.03572803572803572
+              },
+              {
+                "held_out_project": "Csv",
+                "n_test": 170,
+                "n_pos": 22,
+                "positive_rate": 0.12941176470588237,
+                "pr_auc": 0.3925434911349992,
+                "roc_auc": 0.8100429975429975,
+                "brier_score": 0.10747157685861095,
+                "ece": 0.08870046517105341
+              },
+              {
+                "held_out_project": "Lang",
+                "n_test": 408,
+                "n_pos": 70,
+                "positive_rate": 0.1715686274509804,
+                "pr_auc": 0.46876483252386214,
+                "roc_auc": 0.8327345731191885,
+                "brier_score": 0.12627082563269143,
+                "ece": 0.09116735537190084
+              },
+              {
+                "held_out_project": "Time",
+                "n_test": 148,
+                "n_pos": 15,
+                "positive_rate": 0.10135135135135136,
+                "pr_auc": 0.2333228321330128,
+                "roc_auc": 0.7646616541353384,
+                "brier_score": 0.09083818011664778,
+                "ece": 0.053742932121310504
+              }
+            ]
+          },
+          "logreg_balanced_sigmoid": {
+            "macro_mean_pr_auc": 0.5062088588103024,
+            "macro_mean_roc_auc": 0.873855878138319,
+            "folds": [
+              {
+                "held_out_project": "Cli",
+                "n_test": 170,
+                "n_pos": 31,
+                "positive_rate": 0.18235294117647058,
+                "pr_auc": 0.6509053006869004,
+                "roc_auc": 0.8983522859132049,
+                "brier_score": 0.11685931642785735,
+                "ece": 0.06679023921696682
+              },
+              {
+                "held_out_project": "Codec",
+                "n_test": 156,
+                "n_pos": 14,
+                "positive_rate": 0.08974358974358974,
+                "pr_auc": 0.6958555571987249,
+                "roc_auc": 0.960261569416499,
+                "brier_score": 0.04974313707958335,
+                "ece": 0.09196724367127117
+              },
+              {
+                "held_out_project": "Csv",
+                "n_test": 170,
+                "n_pos": 22,
+                "positive_rate": 0.12941176470588237,
+                "pr_auc": 0.34205173618864526,
+                "roc_auc": 0.8187960687960688,
+                "brier_score": 0.10304709650176422,
+                "ece": 0.06522079343876377
+              },
+              {
+                "held_out_project": "Lang",
+                "n_test": 408,
+                "n_pos": 70,
+                "positive_rate": 0.1715686274509804,
+                "pr_auc": 0.5373500226610881,
+                "roc_auc": 0.8512679628064244,
+                "brier_score": 0.1087349108432332,
+                "ece": 0.048633350485149725
+              },
+              {
+                "held_out_project": "Time",
+                "n_test": 148,
+                "n_pos": 15,
+                "positive_rate": 0.10135135135135136,
+                "pr_auc": 0.3048816773161534,
+                "roc_auc": 0.8406015037593986,
+                "brier_score": 0.08623369815242499,
+                "ece": 0.04125393405678862
+              }
+            ]
+          },
+          "rf_balanced_sigmoid": {
+            "macro_mean_pr_auc": 0.6670472362987848,
+            "macro_mean_roc_auc": 0.9139725649708315,
+            "folds": [
+              {
+                "held_out_project": "Cli",
+                "n_test": 170,
+                "n_pos": 31,
+                "positive_rate": 0.18235294117647058,
+                "pr_auc": 0.7351005330650718,
+                "roc_auc": 0.9343235089347875,
+                "brier_score": 0.09193637166827004,
+                "ece": 0.0658084075972966
+              },
+              {
+                "held_out_project": "Codec",
+                "n_test": 156,
+                "n_pos": 14,
+                "positive_rate": 0.08974358974358974,
+                "pr_auc": 0.7357848559004021,
+                "roc_auc": 0.9718309859154929,
+                "brier_score": 0.04241674091331248,
+                "ece": 0.06233903803600239
+              },
+              {
+                "held_out_project": "Csv",
+                "n_test": 170,
+                "n_pos": 22,
+                "positive_rate": 0.12941176470588237,
+                "pr_auc": 0.5615121345442853,
+                "roc_auc": 0.8731572481572483,
+                "brier_score": 0.08578229762791365,
+                "ece": 0.06638423553650287
+              },
+              {
+                "held_out_project": "Lang",
+                "n_test": 408,
+                "n_pos": 70,
+                "positive_rate": 0.1715686274509804,
+                "pr_auc": 0.606994785081468,
+                "roc_auc": 0.8742603550295859,
+                "brier_score": 0.10576334912935141,
+                "ece": 0.05222732005585956
+              },
+              {
+                "held_out_project": "Time",
+                "n_test": 148,
+                "n_pos": 15,
+                "positive_rate": 0.10135135135135136,
+                "pr_auc": 0.6958438729026964,
+                "roc_auc": 0.9162907268170426,
+                "brier_score": 0.06252017476981024,
+                "ece": 0.06379474218665891
+              }
+            ]
+          },
+          "hist_gbdt_sigmoid": {
+            "macro_mean_pr_auc": 0.6459475754860109,
+            "macro_mean_roc_auc": 0.9148867509127279,
+            "folds": [
+              {
+                "held_out_project": "Cli",
+                "n_test": 170,
+                "n_pos": 31,
+                "positive_rate": 0.18235294117647058,
+                "pr_auc": 0.729081022542708,
+                "roc_auc": 0.9443026224181945,
+                "brier_score": 0.09417191381618881,
+                "ece": 0.08105727023836655
+              },
+              {
+                "held_out_project": "Codec",
+                "n_test": 156,
+                "n_pos": 14,
+                "positive_rate": 0.08974358974358974,
+                "pr_auc": 0.7030396007010336,
+                "roc_auc": 0.9562374245472837,
+                "brier_score": 0.05220046702620978,
+                "ece": 0.07293191847945714
+              },
+              {
+                "held_out_project": "Csv",
+                "n_test": 170,
+                "n_pos": 22,
+                "positive_rate": 0.12941176470588237,
+                "pr_auc": 0.5300346022968736,
+                "roc_auc": 0.886056511056511,
+                "brier_score": 0.08636568194371128,
+                "ece": 0.05453405780331587
+              },
+              {
+                "held_out_project": "Lang",
+                "n_test": 408,
+                "n_pos": 70,
+                "positive_rate": 0.1715686274509804,
+                "pr_auc": 0.5993538860627236,
+                "roc_auc": 0.8850803043110735,
+                "brier_score": 0.1009738565814766,
+                "ece": 0.04652885707006356
+              },
+              {
+                "held_out_project": "Time",
+                "n_test": 148,
+                "n_pos": 15,
+                "positive_rate": 0.10135135135135136,
+                "pr_auc": 0.668228765826716,
+                "roc_auc": 0.9027568922305764,
+                "brier_score": 0.06378844757512843,
+                "ece": 0.05120932783837056
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

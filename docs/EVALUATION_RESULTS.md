@@ -1,13 +1,29 @@
-# Evaluation Results Summary (Historical Preliminary M1–M2 Baselines)
+# Evaluation Results Summary (M1–M3 Verified & Preserved Historical Runs)
+
+> **Last Updated:** 2026-12-23 (`T-018` completed; `EXP-P-002` & `EXP-P-SIM-002` verified; `EXP-R-002` fold audit added).  
+> **Preservation Policy (`D-008`):** Historical preliminary baselines (`EXP-R-001`, `EXP-P-001`) are preserved intact in [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md) and `experiments/results/`. All joint flakiness-injection runs are explicitly labeled **`[SIMULATED JOINT]`** per [Decision D-003](DECISION_LOG.md).
+
+## 0. Current Clean Research Summary (`EXP-Q-001`, `EXP-R-002`, `EXP-P-002`, `EXP-P-SIM-002`)
+
+| Track | Confirmed Protocol & Sample | Key Verified Finding (No Overclaiming) |
+|---|---|---|
+| **`Q(t)` (`EXP-Q-001`)** | FlakeFlagger (`22,236` tests, `24` projects, `811` flaky = `3.65%`), 5-fold `GroupKFold` | `RF balanced+isotonic/sigmoid`: `FoldPR=0.1430` (`3.53x` dummy `0.0405`), `FoldBrier=0.0383`, `ECE=0.0356`. Unseen-project flakiness prediction remains noisy. |
+| **`R(c)` (`EXP-R-002`)** | Primary: **pooled chrono (`all_commits`, `n=1,132`, `199` pos)**; Gen.: **5-fold `GroupKFold` (`all_commits`)**; Sensitivity: **`no_bulk`** (`files>=20` OR `churn>=1000`, `n=1,052`); Diagnostic: **per-project chrono** | `RF (bal+sigmoid)` beats `churn_heuristic` on **all 5/5 held-out projects** (`Macro PR=0.7267 vs 0.5279`, `Cli 0.8156`, `Codec 0.8335`, `Csv 0.5968`, `Lang 0.6862`, `Time 0.7013`; `no_bulk` `0.6670 vs 0.4270`). `LogReg` does not beat churn. *Caveats:* `19.2x` churn confound persists; `17.58%` sampled prev far exceeds `0.90%–1.80%` natural rates; commit-level CIs do not capture 5-repo variance. |
+| **Real `P(t,c)` (`EXP-P-002`)** | `141` pre-existing-trigger bugs (`prioritization_candidates_v2.parquet`, `T-016` non-clique graph, `R=1.0`, matched static vs coverage tables) | **Static-only:** `dampened_joint` (`R@10%=0.724, APFDc=0.8909, TTFF=1.207s`) **significantly beats** raw `1/D` (`p_holm=0.0119` `R@10%`, `6.53e-13` `APFDc`) and beats `pointwise_hist_gbdt_dampened` (`0.685, 0.8886`)—reversing the unfair `EXP-P-001` comparison! However, `dampened_joint` vs `relevance_only` (`0.710, 0.8822`) is **NOT statistically significant** (`p_holm=0.50–0.91`). **Static+coverage:** `pointwise_hist_gbdt_raw` hits `R@10%=0.710, APFDc=0.9095`; `pointwise_hist_gbdt_dampened` `R@10%` gain (`+0.0266`) over `hybrid_static_cov_dampened` is **n.s.** (`p_holm=1.0`). |
+| **`[SIMULATED JOINT]` (`EXP-P-SIM-002`)** | `S0` (clean ref), `S1` (uniform overlap), `S2` (`25%` fault tests flaky), `5` seeds, `n=141` paired bugs | Earlier `63%–82%` `WastedFlaky` cut was an **optimistic `S0` upper bound**. Under `S2` (`25.8%` overlap at `10%` flakiness), `dampened_joint` cuts `WastedFlaky` vs `relevance_only` by **`43%`** (`0.061 → 0.035`, `p_holm=0.0029`), while `cost_unaware_joint` `APFDc` dipped (`Δ=-0.0051`, `CI [-0.0093,-0.0015]`) and `S2_5%` flaky-fault subset showed minor delay (`ΔTTFF=+0.0476s`). |
+
+### Updated Verdict Against Hypotheses (`H1`–`H4`, Honest Post-`T-018`)
+- **`H1` (`R(c)` improves over history-only):** **Inconclusive / architecture-dependent.** On realistic mixed-history simulation (`history_mixed_signal`), historical fault signals lift `R@10%` (`0.761–0.809`) at extreme `WastedFlaky` cost (`0.589–0.603`), while commit-level scalar `R(c)` cannot reorder tests inside 1 PR. Component-level risk & cross-PR budgets remain queued for `T-020`/`T-021`.
+- **`H2` (`Q(t)` improves over relevance-only):** **Supported for reducing false-alarm `WastedFlaky` in simulation (shrinking from `-72%` under `S0` to `-43%` under `S2`), with a real trade-off caveat** when fault-exposing tests are themselves flaky (`S2_5%` `ΔTTFF=+0.0476s`; `S2_10%` `cost_unaware_joint` `ΔAPFDc=-0.0051`).
+- **`H3` (Joint combination under budgets):** **Raw `1/D` rejected; `dampened_joint` significantly beats raw `1/D`**, **but** on clean `static_only` runs `dampened_joint` vs `relevance_only` is **not statistically significant** (`p_holm=0.50` `R@10%`).
+- **`H4` (Selective reruns & calibration):** **PENDING (`T-023`).**
+
+---
+
+## Historical Preliminary M1–M2 Section (Preserved Verbatim Below per `D-008`)
 
 > [!WARNING]
-> **Audit Caveat (`2026-12-21`, Decision `D-008`):** While **`EXP-Q-001`** verified cleanly against `exp_q_001_results.json`, the **`EXP-R-001`** and **`EXP-P-001`** results below are **HISTORICAL PRELIMINARY BASELINES ONLY** and must **NOT** be cited as final research findings until `ISS-001`–`ISS-004` ([ISSUES.md](ISSUES.md)) are remediated in `EXP-R-002`, `EXP-P-002`, and `EXP-P-SIM-002`:
-> - `ISS-001`: `szz_commits.parquet` has a `12.9x` median diff-size confound (`12,262` vs `950` chars), `45/221` buggy diffs truncated at `50k` chars, and `40` empty clean diffs.
-> - `ISS-002`: `prior_buggy_file_commits` leaks future defect discovery (ignores verification latency `t_fix`).
-> - `ISS-003`: `EXP-P-001` gave `learned_hist_gbdt` dynamic classloader proxy `is_d4j_relevant` while heuristics saw `static_relevance` only (where `imports_pkg` cliques fired on `62.4%` of non-triggers), and scored `R(c)` on `minimized_patch`.
-> - `ISS-004`: `EXP-P-SIM` never marks true fault tests flaky (clean-separation upper bound only).
->
-> All original numbers are preserved intact below per `D-008` for historical transparency.
+> **Audit Caveat (`2026-12-21`, Decision `D-008`):** While **`EXP-Q-001`** verified cleanly against `exp_q_001_results.json`, the **`EXP-R-001`** and **`EXP-P-001`** sections below are **HISTORICAL PRELIMINARY BASELINES ONLY** (`ISS-001`–`ISS-004` remediated in `EXP-R-002`, `EXP-P-002`, and `EXP-P-SIM-002` above).
 
 > **Last Verified:** 2026-12-20 (Audit banner added `2026-12-21`)  
 > **Rule:** Every metric in this document comes from executed experiments logged in [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md). All joint flakiness-injection experiments are explicitly marked **`[SIMULATED JOINT]`** per [Decision D-003](DECISION_LOG.md).

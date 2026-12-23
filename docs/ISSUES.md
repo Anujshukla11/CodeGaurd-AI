@@ -23,24 +23,18 @@ Audited directly against source code, datasets, and JSON outputs on `2026-12-21`
 ### ISS-003: Non-Apples-to-Apples Feature Comparison & Fix-Patch Risk Input in `EXP-P-001`
 - **Severity:** High
 - **Priority:** P0
-- **Affected Module:** `scripts/run_exp_p_001.py`, `ml/test_ranking/ranker.py`
-- **Status:** OPEN
-- **Description:** (1) `learned_hist_gbdt` receives both `static_relevance` and `is_d4j_relevant` (Defects4J dynamic classloader coverage proxy, `100.0%` hit on pre-existing triggers vs `27.3%` non-triggers), whereas `dampened_joint` and `relevance_only` see static AST only (`97.0%` trigger hit vs `62.4%` non-triggers). (2) `LearnedTestRanker` is a pointwise binary classifier (not pairwise LambdaMART), feeds raw `joint_heuristic_score = (R*I*Q)/d`, and divides probabilities by raw `d` when `cost_normalize=True`. (3) `_compute_bug_risk_scores` evaluates `R(c)` on `minimized_patch` (the future fix) rather than the pre-fix/introducing change.
-- **Expected Behaviour:** Separate static-only vs. coverage-enriched ablations for *every* model (including learned rankers), and avoid scoring the fix diff as the risky change.
-- **Actual Behaviour:** Mixed feature sets between heuristic and learned tracks in `EXP-P-001`.
-- **Proposed Resolution:** Split `EXP-P-002` cleanly into `static_only` and `static_plus_coverage` grids, test dampened cost normalization, and run Wilcoxon + bootstrap CIs.
-- **Verification Status:** PENDING
+- **Affected Module:** `scripts/run_exp_p_002.py`, `ml/test_ranking/ranker.py`
+- **Status:** **RESOLVED (`2026-12-23`, `T-018`)**
+- **Resolution:** Rebuilt `prioritization_candidates_v2.parquet` using `T-016` non-clique graph (`non_trigger` noise dropped `62.4% → 55.2%`), removed future `minimized_patch` `R(c)` input (neutral `risk_r=1.0`), accurately renamed/documented `PointwiseTestRanker` (NOT LambdaMART), added `feature_columns` restriction & `cost_mode` (`none`/`raw`/`dampened`), and split `EXP-P-002` strictly into matched `static_only` and `static_plus_coverage` tables with Holm-adjusted paired Wilcoxon & bootstrap CIs. Preserved `EXP-P-001` intact.
+- **Verification Status:** **VERIFIED** (`40 passed in 19.71s`, `exp_p_002_results.json`).
 
 ### ISS-004: Optimistic Bias in `[SIMULATED JOINT]` Flakiness Simulator (`EXP-P-SIM`)
 - **Severity:** High
 - **Priority:** P1
-- **Affected Module:** `benchmark/evaluation/flakiness_simulator.py`, `scripts/run_exp_p_001.py`
-- **Status:** OPEN
-- **Description:** `simulate_flaky_suite_outcomes` explicitly excludes `true_fault_tests` from ever being flaky (`eligible = [t for t in test_names if t not in true_fault_tests]`), guaranteeing `Q_hat(t)` never demotes a true regression test. Furthermore, `history_only` receives `past_fails / 20` composed purely of flaky noise (no historical fault catches), making it weaker than `random` on `WastedFlaky` (`0.660` vs `0.315`).
-- **Expected Behaviour:** Sensitivity experiments should also evaluate an adversarial regime where a fraction of true fault-exposing tests are flaky, and avoid labeling the `63%–82%` reduction as anything stronger than a clean-separation simulated upper bound.
-- **Actual Behaviour:** Reported `[SIMULATED JOINT]` results reflect ideal separation between flaky tests and fault-exposing tests.
-- **Proposed Resolution:** Add adversarial overlapping-flaky mode + historical fault-detection signal for `history_only` in `EXP-P-SIM-002`.
-- **Verification Status:** PENDING
+- **Affected Module:** `benchmark/evaluation/flakiness_simulator.py`, `scripts/run_exp_p_002.py`
+- **Status:** **RESOLVED (`2026-12-23`, `T-018`)**
+- **Resolution:** Removed default exclusion of fault-detecting tests (`allow_flaky_fault_tests=True` default), added `S0` (clean-separation legacy upper bound), `S1` (`uniform_overlap` `2%/5%/10%`), and `S2` (`adversarial_fault_flaky`, `25%` fault tests flaky), added `history_mixed_signal` alongside `history_flaky_noise_only`, documented observed FlakeFlagger rates vs assumed parameters, and logged exact flaky-fault subset delay penalties. Preserved `EXP-P-001` intact.
+- **Verification Status:** **VERIFIED** (`40 passed in 19.71s`, `exp_p_002_results.json`).
 
 ### ISS-005: `repository_analyzer` AST & Dependency-Graph Precision Gaps
 - **Severity:** Medium

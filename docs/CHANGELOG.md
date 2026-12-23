@@ -22,6 +22,7 @@ All notable changes to architecture, APIs, models, dependencies, data processing
 - Root `AGENTS.md` governance contract (`D-009`), approved Decisions `D-005`–`D-009`, secondary `RQ5`, and concrete `T-016`–`T-032` task plan.
 - `repository_analyzer/` v2 (`T-016`, `ISS-005`): field/param/return/`throws` extraction, `@Override`, overload-safe `signature_key`, edge provenance (`syntax_direct`, `inferred_heuristic`, `package_wildcard`), and wildcard clique exclusion.
 - SZZ v2 & verification-latency fix (`T-017`, `ISS-001`, `ISS-002`): `is_meaningful_code_line`, `parse_numstat_output`, `-w -M -C`, mandatory `label_available_ts_col` guard, `evaluate_per_project_chronological`, `bootstrap_pr_auc_delta_ci`, `szz_v1_vs_v2_audit.json`, and `EXP-R-002` (`EXP-R-001` preserved intact).
+- Fair prioritisation, adversarial flakiness simulation & paired stats (`T-018`, `ISS-003`, `ISS-004`): `ml/common/stats.py`, `PointwiseTestRanker`, overlapping/adversarial `flakiness_simulator.py`, `exp_r_002_fold_audit.json`, `prioritization_candidates_v2.parquet`, and `EXP-P-002` / `EXP-P-SIM-002` (`EXP-P-001` preserved intact).
 
 ### Changed
 - Reconciled stale docs (`README.md`, `ROADMAP.md`, `SYSTEM_ARCHITECTURE.md`, `MILESTONES.md`, `TASKS.md`, `RISKS.md`, `ISSUES.md`, `PROJECT_STATUS.md`, `HANDOFF.md`) and marked `EXP-R-001` & `EXP-P-001` clearly as historical preliminary baselines (`D-008`).

@@ -4,6 +4,18 @@ Chronological development history across meaningful work sessions.
 
 ---
 
+## Session 11 — 2026-12-23 (`T-018`)
+
+- **Objective:** Confirm `R(c)` evaluation protocol roles + held-out fold audit (`exp_r_002_fold_audit.json`), resolve `ISS-003` & `ISS-004`, run fair `EXP-P-002` & multi-scenario `[SIMULATED JOINT]` `EXP-P-SIM-002` with paired Wilcoxon/Holm/bootstrap statistics, and pause for review before `T-020`.
+- **Work Completed:**
+  - Confirmed `R(c)` protocol roles (Primary = pooled chrono all, Gen. = cross-proj `GroupKFold` all, Sensitivity = `no_bulk`, Diagnostic = per-project chrono) and generated exact held-out fold audit (`RF bal+sig` beats churn on 5/5 held-out repos, spread `0.5968` `Csv` to `0.8335` `Codec`).
+  - Created `ml/common/stats.py` (`paired_comparison_stats`, `holm_bonferroni_adjust`), upgraded `ml/test_ranking/ranker.py` (`PointwiseTestRanker`, feature subsetting, `cost_mode`, `hybrid_static_cov*`), upgraded `benchmark/evaluation/flakiness_simulator.py` (`allow_flaky_fault_tests=True`, `S0`/`S1`/`S2`), and rebuilt `prioritization_candidates_v2.parquet` (`non_trigger` noise `62.4% → 55.2%`).
+  - Executed `EXP-P-002` & `EXP-P-SIM-002` preserving all prior JSONs intact: fair `static_only` reversed `EXP-P-001` (`dampened_joint` beat `pointwise_hist_gbdt`), raw `1/D` lost significantly (`p_holm=0.0119` `R@10%`), `dampened_joint` vs `relevance_only` was **n.s.** (`p_holm=0.50`), and `S2` adversarial overlap shrunk `WastedFlaky` cut from `-72%` (`S0`) to `-43%` (`S2`).
+- **Tests Performed:** `pytest -v` -> **`40 passed in 19.71s`** (`0` failures, `0` skipped).
+- **Next Actions:** Pause for user review of `T-018` findings before beginning `T-020` (`architecture_intelligence/`).
+
+---
+
 ## Session 10 — 2026-12-21 (`T-017`)
 
 - **Objective:** Remediate SZZ label/truncation issues (`ISS-001`) and verification-latency temporal leakage (`ISS-002`), audit v1 vs. v2 labels quantitatively, evaluate 3 protocols (`per-project`, `pooled`, `cross-project`) in `EXP-R-002` without altering `EXP-R-001`, and verify with regression tests.

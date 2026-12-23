@@ -18,8 +18,13 @@
 ## 2. Experimental Tracks
 
 ### Track 1 — Change-Risk Prediction $R(c)$ (`EXP-R`)
-- **Dataset:** Git commit histories of Defects4J Java projects: buggy revisions (`<id>b` / bug-inducing or pre-fix buggy commits) paired with negative commits sampled from earlier clean history of the same repositories up to the cutoff date (noting label-noise limitation in `KNOWN_LIMITATIONS.md`).
-- **Splits:** (a) **Chronological split** per large project (train on earliest ~70% commits, validate 15%, test latest 15%); (b) **Cross-project split** (leave-projects-out across the 17 Defects4J projects).
+- **Dataset:** Git commit histories of Defects4J Java projects: SZZ-labeled bug-inducing commits paired with sampled non-buggy commits (`szz_commits_v2.parquet`, `n=1,132`, `199` buggy = `17.58%` sampled rate vs. `0.90%–1.80%` natural window rates — PR-AUC must NOT be interpreted as expected production performance).
+- **Confirmed Evaluation Roles (`2026-12-23`, Project Owner approved):**
+  1. **Primary benchmark:** **Pooled chronological evaluation** on *all eligible non-empty commits* (`70/30` split, `max_train_ts < min_test_ts`).
+  2. **Generalisation benchmark:** **Cross-project `GroupKFold`** (`5` folds, Leave-One-Project-Out) on *all eligible non-empty commits*, always reporting each held-out project's `n_test`, `n_pos`, prevalence, baseline PR-AUC, model PR-AUC, and macro mean.
+  3. **Sensitivity analysis:** Repeat comparisons on the **`no_bulk` subset** — exact exclusion rule: drop commits where **`num_files_changed >= 20` OR `total_churn >= 1000`** (`80` commits dropped: `47` buggy, `33` clean; remaining `n=1,052`, `152` buggy). Bulk commits remain part of the primary workload.
+  4. **Diagnostic analysis:** **Per-project chronological splits** with explicit `n_train`, `n_test`, `pos_te`, and low-power warnings (`pos_te < 5`).
+- **Bootstrap Resampling Caveat:** Commit-level paired bootstrap (`1,000` resamples with replacement over commit indices) captures commit-sampling variance inside these `5` repositories only—NOT repository-level variability across arbitrary Java projects.
 - **Candidate Models (Simple $\rightarrow$ Complex):**
   1. Churn-size heuristic baseline (lines added + deleted)
   2. Logistic Regression (L2, standardized features)
@@ -96,3 +101,4 @@ To reach a verified end-to-end prototype around Weeks 6–7 without bottleneckin
 - [DATASETS.md](DATASETS.md)
 - [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md)
 - [REPRODUCIBILITY.md](REPRODUCIBILITY.md)
+

@@ -184,3 +184,86 @@
   & "$env:LOCALAPPDATA\codeguard-ai\venv\Scripts\python.exe" -u scripts/build_szz_v2_and_audit.py
   & "$env:LOCALAPPDATA\codeguard-ai\venv\Scripts\python.exe" -u scripts/run_exp_r_002.py
   ```
+
+#### `EXP-R-002` Confirmed Protocol Roles & Held-Out Fold Audit (`2026-12-23`, `exp_r_002_fold_audit.json`)
+- **Confirmed Roles:** Primary = **pooled chronological (`all_commits`)**; Generalisation = **cross-project `GroupKFold` (`all_commits`)**; Sensitivity = **`no_bulk`** (exact rule: exclude `num_files_changed >= 20` **OR** `total_churn >= 1000`, dropping `80` commits: `47` buggy, `33` clean); Diagnostic = **per-project chronological** (low-power warning when `pos_te < 5`).
+- **Resampling & Base-Rate Disclosure:** Bootstrap CIs (`n_boot=1000`, `seed=42`) are **paired commit-level resamples** over these `5` repositories and do **not** capture unobserved cross-repository variance. Sampled bug prevalence (`17.58%` all / `14.45%` `no_bulk`) far exceeds natural window rates (`0.90%–1.80%`); PR-AUC values are **not** expected production performance.
+- **Held-Out Per-Project `GroupKFold` PR-AUC (`diff_plus_full_history_latency_safe`, `all_commits` `n=1,132`, `pos=199`, `17.58%`):**
+
+| Held-Out Project | `n_test` | `n_pos` | Split Prev. | `churn_heuristic` | `LogReg (bal+sig)` | `RF (bal+sig)` | `HistGBDT (sig)` |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `Cli` | 182 | 39 | 21.4% | 0.5610 | 0.5806 | 0.8156 | **0.8381** |
+| `Codec` | 166 | 19 | 11.4% | 0.6449 | 0.5956 | **0.8335** | 0.7650 |
+| `Csv` | 174 | 24 | 13.8% | 0.4710 | 0.4148 | **0.5968** | 0.5666 |
+| `Lang` | 439 | 91 | 20.7% | 0.5881 | 0.6037 | **0.6862** | 0.6664 |
+| `Time` | 171 | 26 | 15.2% | 0.3746 | 0.5218 | 0.7013 | **0.7485** |
+| **Macro Mean** | — | — | — | **0.5279** | **0.5433** | **0.7267** | **0.7169** |
+
+*(`no_bulk` sensitivity `n=1,052`, `pos=152`, `14.45%` — `RF (bal+sig)` vs `churn`: `Cli 0.7351 vs 0.4592` (`n=170, pos=31`), `Codec 0.7358 vs 0.5812` (`156, 14`), `Csv 0.5615 vs 0.3925` (`170, 22`), `Lang 0.6070 vs 0.4688` (`408, 70`), `Time 0.6958 vs 0.2333` (`148, 15`); macro mean `0.6670` vs `0.4270`.)*
+
+---
+
+### EXP-P-002 & EXP-P-SIM-002: Fair Apples-to-Apples Prioritisation, Adversarial Flakiness & Paired Stats (`T-018`)
+- **Date:** 2026-12-23
+- **Preservation Note (`D-008`):** `EXP-P-001` (`exp_p_001_results.json`) and `prioritization_candidates.parquet` remain **unchanged** as historical preliminary baselines.
+- **Fixes Applied (`ISS-003`, `ISS-004`):**
+  1. Rebuilt `prioritization_candidates_v2.parquet` (`10,567` rows, `141` pre-existing-trigger bugs) using `T-016` non-clique `repository_analyzer` v2: pre-existing trigger hit stayed **`97.0%`** (`5` missed) while non-trigger noise dropped **`62.4% → 55.2%`**.
+  2. Neutral `risk_r = 1.0` inside single-PR ordering (removed future `minimized_patch` `R(c)` leakage).
+  3. Accurate naming: `PointwiseTestRanker` (`LogisticRegression` / `HistGradientBoostingClassifier`), **NOT LambdaMART**.
+  4. Strictly matched feature regimes: **Table A (`static_only`)** excludes `is_d4j_relevant` from ALL methods; **Table B (`static_plus_coverage`)** gives ALL methods equivalent coverage (`hybrid = max(I_v2, 0.85 * is_d4j_relevant)` for heuristics; `("relevance_i", "coverage_score", "log_duration")` for pointwise ML). Cost modes: `none` (`p`), `raw` (`p/d`), `dampened` (`p/(1+log1p(d))`).
+  5. `[SIMULATED JOINT]` (`D-003`) removes non-overlap assumption via 6 scenarios: **`S0`** (`0%` fault-flaky, legacy upper bound), **`S1`** (`uniform_overlap` `2%/5%/10%`), **`S2`** (`adversarial_fault_flaky`, `25%` fault tests flaky at `5%/10%`), using observed FlakeFlagger non-zero fail rates, `Beta(19.3, 0.7)` prior matching `3.65%` prevalence over `20` past builds, and **both** `history_flaky_noise_only` and `history_mixed_signal` (`0.15` fault / `0.005` non-fault — **assumed simulation parameter, not observed Defects4J history**).
+- **Configuration & Artifact:** `experiments/configurations/exp_p_002.yaml`, `scripts/build_candidates_v2.py`, `scripts/run_exp_p_002.py`, `experiments/results/exp_p_002_results.json`.
+- **Resampling Caveat:** Paired Wilcoxon signed-rank tests (Holm-Bonferroni adjusted), rank-biserial `r`, and paired bootstrap 95% CIs (`n_boot=2000`, `seed=42`) resample **`bug_instance` (`n=141` across `5` repos)** and do **not** capture full cross-repository variance.
+
+#### Track 3A — Table A: `static_only` (`141` Pre-Existing-Trigger Bugs, Zero Coverage, `R=1.0`)
+
+| Method | `R@10%` | `R@25%` | `R@50%` | `APFD` | `APFDc` | `TTFF (s)` |
+|---|---:|---:|---:|---:|---:|---:|
+| `random` (5-seed avg) | 0.205 | 0.336 | 0.523 | 0.5080 | 0.5378 | 8.417 |
+| `cost_only` (`1/D`) | 0.531 | 0.637 | 0.745 | 0.2390 | 0.7585 | 2.280 |
+| `relevance_only` (`I_v2`) | 0.710 | 0.812 | 0.868 | 0.8557 | 0.8822 | 1.287 |
+| `conceptual_heuristic` (`I_v2 / D`) | 0.650 | 0.764 | 0.863 | 0.6827 | 0.8527 | 1.464 |
+| `dampened_joint` (`I_v2 / (1+log1p(D))`) | **0.724** | **0.826** | 0.875 | 0.8497 | **0.8909** | **1.207** |
+| `pointwise_logreg_prob` (LOPO) | 0.455 | 0.557 | 0.737 | **0.9271** | 0.7433 | 7.394 |
+| `pointwise_logreg_dampened` (LOPO) | 0.650 | 0.777 | 0.833 | 0.8838 | 0.8479 | 2.665 |
+| `pointwise_hist_gbdt_prob` (LOPO) | 0.643 | 0.781 | 0.865 | 0.9122 | 0.8614 | 2.525 |
+| `pointwise_hist_gbdt_raw` (LOPO) | 0.689 | 0.815 | 0.880 | 0.8321 | 0.8835 | 1.261 |
+| `pointwise_hist_gbdt_dampened` (LOPO) | 0.685 | 0.806 | **0.904** | 0.9062 | 0.8886 | 1.555 |
+
+- **Key Paired Stats (`static_only`, Holm-adjusted):**
+  - `dampened_joint` **vs** `conceptual_heuristic`: `ΔR@10%=+0.0748` (`CI [+0.0284,+0.1259]`, `r=+0.758`, `p_holm=0.0119`); `ΔAPFDc=+0.0382` (`r=+0.782`, `p_holm=6.53e-13`); `ΔTTFF=-0.2570s` (`r=-0.800`, `p_holm=1.69e-13`).
+  - `dampened_joint` **vs** `relevance_only`: **Not statistically significant** (`ΔR@10%=+0.0142`, `nz=2`, `p_holm=0.50`; `ΔAPFDc=+0.0086`, `p_holm=0.91`; `ΔTTFF=-0.0791s`, `p_holm=0.66`).
+  - `pointwise_hist_gbdt_dampened` **vs** `dampened_joint`: **No significant gain** (`ΔR@10%=-0.0390`, `p_holm=0.125`; `ΔAPFDc=-0.0023`, `p_holm=0.912`). `pointwise_logreg_dampened` **loses** significantly (`ΔR@10%=-0.0745`, `p_holm=0.0059`).
+
+#### Track 3A — Table B: `static_plus_coverage` (Matched `is_d4j_relevant` For ALL Methods)
+
+| Method | `R@10%` | `R@25%` | `R@50%` | `APFD` | `APFDc` | `TTFF (s)` |
+|---|---:|---:|---:|---:|---:|---:|
+| `coverage_only` (`is_d4j_relevant`) | 0.673 | 0.775 | 0.856 | 0.8111 | 0.8736 | 1.395 |
+| `hybrid_static_cov` | 0.666 | 0.775 | 0.856 | 0.8103 | 0.8727 | 1.399 |
+| `hybrid_static_cov_dampened` | 0.666 | 0.775 | 0.856 | 0.8011 | 0.8725 | 1.405 |
+| `pointwise_logreg_prob` (LOPO) | 0.646 | 0.752 | 0.865 | **0.9422** | 0.8598 | 2.709 |
+| `pointwise_logreg_dampened` (LOPO) | 0.685 | 0.795 | 0.893 | 0.9305 | 0.8822 | 2.095 |
+| `pointwise_hist_gbdt_prob` (LOPO) | 0.671 | 0.799 | 0.887 | 0.9245 | 0.8840 | 1.603 |
+| `pointwise_hist_gbdt_raw` (LOPO) | **0.710** | **0.846** | **0.914** | 0.8792 | **0.9095** | **1.216** |
+| `pointwise_hist_gbdt_dampened` (LOPO) | 0.693 | 0.813 | 0.912 | 0.9193 | 0.8996 | 1.370 |
+
+- **Key Paired Stats (`static_plus_coverage`, Holm-adjusted):**
+  - `pointwise_hist_gbdt_dampened` vs `hybrid_static_cov_dampened`: `R@10%` `Δ=+0.0266` (**n.s.**, `CI [-0.0326,+0.0865]`, `p_holm=1.0`); `APFDc` `Δ=+0.0271` (`r=+0.440`, `p_holm=4.21e-05`, though `CI [-0.0025,+0.0561]` touches 0); `TTFF` `r=-0.478`, `p_holm=3.24e-05`.
+  - Per-project divergence: `Cli` (`n=29`) drops from `0.360` (`static_only`) to `0.155` (`hybrid_static_cov`) because coarse class-load coverage fires widely on `Cli`, whereas `Codec` (`n=18`) rises `0.678 → 0.772`.
+
+#### Track 3B — `[SIMULATED JOINT]` Multi-Scenario Sensitivity (`EXP-P-SIM-002`, `5` Seeds, `10%` Suite Flakiness Shown; `2%`/`5%` in JSON)
+
+| Scenario (Fault-Flaky Overlap) | `history_flaky_noise` `R@10%`/`Wasted` | `history_mixed_signal` `R@10%`/`Wasted` | `relevance_only` `R@10%`/`Wasted` | `conceptual_heuristic` `R@10%`/`Wasted` | `cost_unaware_joint` `R@10%`/`Wasted` | `dampened_joint` `R@10%`/`Wasted` | Flaky-Fault Subset `ΔR@10%` / `ΔTTFF` |
+|---|---|---|---|---|---|---|---|
+| **`S0_clean_ref` (`0.0%`, `0/830`)** | 0.504 / 0.652 | 0.766 / 0.603 | 0.710 / 0.061 | 0.650 / 0.142 | 0.713 / 0.011 | **0.727** / **0.017** | N/A |
+| **`S1_uniform_10%` (`8.9%`, `74/830`)** | 0.504 / 0.652 | 0.766 / 0.589 | 0.710 / 0.054 | 0.652 / 0.140 | 0.712 / 0.011 | **0.726** / **0.013** | `+0.0137` / `-0.0181s` (`n=73`) |
+| **`S2_adversarial_10%` (`25.8%`, `214/830`)** | 0.524 / 0.664 | 0.761 / 0.593 | 0.710 / 0.061 | 0.647 / 0.149 | 0.705 / 0.030 | **0.724** / **0.035** | `+0.0000` / `-0.0012s` (`n=203`) |
+
+*(Note: `S2_adversarial_5%` `22.4%` overlap showed `WastedFlaky 0.034 → 0.018` and slight delay on flaky-fault subset `n=181`: `ΔR@10%=-0.0028`, `ΔTTFF=+0.0476s`; under `S2_10%`, `cost_unaware_joint` `APFDc` dipped `Δ=-0.0051`, `CI [-0.0093,-0.0015]` vs `relevance_only` — demonstrating Assumption 2 empirically! `WastedFlaky` reduction vs `relevance_only` at `10%` drops from `-72%` (`S0`) to **`-43%`** (`S2`, `p_holm=0.0029`).)*
+
+- **Reproduction Commands:**
+  ```powershell
+  & "$env:LOCALAPPDATA\codeguard-ai\venv\Scripts\python.exe" -u scripts/build_candidates_v2.py
+  & "$env:LOCALAPPDATA\codeguard-ai\venv\Scripts\python.exe" -u scripts/run_exp_p_002.py
+  ```

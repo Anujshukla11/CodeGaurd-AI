@@ -1,0 +1,30 @@
+# EXP-P-002 & EXP-P-SIM-002: Fair Apples-to-Apples Prioritisation, Adversarial Flaky Sim & Stats
+experiment_id: EXP-P-002
+dataset: defects4j_5_projects_prioritization_candidates_v2
+seed: 42
+budgets:
+  - 0.10
+  - 0.25
+  - 0.50
+n_bootstrap: 2000
+# FlakeFlagger observed empirical flaky prevalence across 24 projects = 811 / 22236 = 0.0365
+sim_flakiness_prevalences:
+  - 0.02
+  - 0.05
+  - 0.10
+sim_seeds:
+  - 42
+  - 43
+  - 44
+  - 45
+  - 46
+sim_prior_builds: 20
+# Beta prior matched roughly to FlakeFlagger 3.65% base rate: Beta(19.3, 0.7) -> mean Q = 0.965
+sim_q_prior_alpha: 19.3
+sim_q_prior_beta: 0.7
+# Adversarial fault-flaky overlap rate for Scenario S2
+sim_adversarial_fault_flaky_rate: 0.25
+# Historical true-fault detection probability (documented simulation assumption for history_mixed_signal)
+sim_hist_true_fault_rate: 0.15
+sim_hist_non_fault_rate: 0.005
+

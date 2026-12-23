@@ -77,3 +77,7 @@
 | `num_changed_methods`, `change_risk_r` | `int`, `float` | Pre-fix method count matched to `minimized_patch` & placeholder risk score (replaced by cross-project `LogReg+Sigmoid` in `EXP-P-001`) | `num_changed_methods` available pre-fix |
 | `is_d4j_relevant` | `int` `{0, 1}` | `1` if `test_class` appears in Defects4J `tests.relevant` (`coverage_score` proxy) | Coverage proxy |
 | `is_trigger_class`, `is_pre_existing_trigger` | `int` `{0, 1}` | `1` if class contains a failing trigger test; `is_pre_existing_trigger=1` excludes tests introduced solely by the patch (`141` bugs) | **No** (Ground-truth fault labels; excluded from model features) |
+
+### `prioritization_candidates_v2.parquet` (`10,567` pairs across `158` bugs, `141` pre-existing — `T-018`)
+
+- Identical schema to v1, rebuilt using upgraded **`T-016` `repository_analyzer` v2** (no `imports_pkg` cliques, field/param/return/`throws`/`@Override` edges, self-call guard) and neutral `change_risk_r=1.0` (zero fix-patch `minimized_patch` leakage). Pre-existing trigger `static_relevance > 0` stayed **`97.0%`** (`5` missed) while non-trigger noise fell **`62.4% → 55.2%`**. Preserves v1 `prioritization_candidates.parquet` intact.

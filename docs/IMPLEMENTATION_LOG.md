@@ -2,6 +2,18 @@
 
 This document records verified engineering implementation work, tests run, and technical notes per module.
 
+## 2026-12-23 — Fair Prioritisation, Adversarial Flakiness Sim & Stats (`T-018`)
+
+- **Added / Modified Files:**
+  - `ml/common/{stats.py, __init__.py}`: `paired_comparison_stats` (Wilcoxon signed-rank, rank-biserial `r`, paired bootstrap CI) & `holm_bonferroni_adjust`.
+  - `ml/test_ranking/{ranker.py, __init__.py}`: `PointwiseTestRanker` (alias `LearnedTestRanker`), `feature_columns` restriction, `cost_mode` (`none`/`raw`/`dampened`), `hybrid_static_cov*`.
+  - `benchmark/evaluation/flakiness_simulator.py`: `allow_flaky_fault_tests=True` default, `fault_flaky_rate`, `scenario_name`, `flaky_fault_tests`.
+  - `scripts/{build_candidates_v2.py, run_exp_p_002.py}`, `experiments/configurations/exp_p_002.yaml`, `experiments/results/{exp_r_002_fold_audit.json, exp_p_002_results.json}`.
+  - Tests added in `ml/tests/{test_common_metrics.py, test_test_ranking.py}` and `benchmark/tests/test_ranking_metrics_and_simulator.py`.
+- **Verification:** `pytest -v` -> **`40 passed in 19.71s`**; all prior result artifacts untouched.
+
+---
+
 ## 2026-12-21 — SZZ v2 Audit, Verification-Latency Fix & `EXP-R-002` (`T-017`)
 
 - **Modified / Added Files:**
