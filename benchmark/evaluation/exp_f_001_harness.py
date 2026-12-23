@@ -2,9 +2,16 @@
 
 Marked strictly `[SIMULATED JOINT]` (`is_simulated=True`).
 Enforces:
+- Zero oracle leakage: `bug.fault_tests` is used ONLY for simulation truth generation
+  and post-hoc metric evaluation — NEVER passed to ranking or triage policies!
+- `sole_coverers` derived strictly from pre-execution `covered_impacted_prod` mappings
+  (`None` / `"unknown"` when coverage data is unavailable — never guessed!).
+- Ordered chronological `prior_history` sequences (`oldest -> newest`) so `recency_decay < 1.0`
+  is evaluated against true temporal drift (`S7`), while `decay == 1.0` stays order-independent.
 - Known interior latent reliability `q_latent ∈ (0, 1)` (NEVER exact `1.0` point mass!).
-- Strict Leave-One-Project-Out (LOPO) threshold tuning: zero held-out project leakage.
-- Identical total execution & rerun budget accounting across all policies.
+- Strict Leave-One-Project-Out (LOPO) threshold tuning: zero held-out project leakage;
+  `P4` and `P5` are tuned separately on their own execution orders.
+- Identical total execution & rerun budget accounting across all capped policies.
 - Per-project, 5-project macro, `Lang` vs non-`Lang`, and Monte Carlo seed distributions
   (NEVER misrepresenting `20 seeds × 141 bugs = 2,820` as independent observations!).
 """
@@ -13,7 +20,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
-from typing import Sequence
+from typing import Any, Mapping, Sequence
 
 import numpy as np
 
@@ -23,6 +30,7 @@ from ml.failure_analysis.triage import PolicyConfig, VALID_CLASSES, run_build_tr
 from ml.test_ranking.two_stage import CandidateArchRecord, rank_two_stage
 from ml.test_reliability.sequential import SequentialReliabilityEstimator
 
+SCENARIO_FAMILIES = ("S0", "S1", "S2", "S3", "S4", "S5", "S6", "S7")
 SCENARIO_NAMES = (
     "S0_clean_reference",
     "S1_uniform_overlap_5pct",
@@ -34,30 +42,65 @@ SCENARIO_NAMES = (
     "S6_deterministic_regression_on_flaky",
     "S7_nonstationary_drift",
 )
+DEFAULT_LOPO_LOSS_WEIGHTS = {
+    "false_suppression_rate": 10.0,
+    "missed_regression": 5.0,
+    "wasted_flaky_alerts": 1.0,
+    "rerun_cost_frac": 2.0,
+}
+DEFAULT_P5_TWO_STAGE_CONFIG = {
+    "max_hops": 2,
+    "include_inferred": True,
+    "include_co_change": False,
+    "coverage_mode": "tiered_after_mirror",
+    "stage2_mode": "diverse_within_tier",
+    "tie_break": "duration",
+}
 
 
 @dataclass(frozen=True)
 class BugScenarioData:
-    """One bug instance paired with real candidate records and fault triggers."""
+    """One bug instance paired with observable pre-execution records and eval-only fault triggers."""
 
     project: str
     bug_id: int
     candidates: tuple[CandidateArchRecord, ...]
-    fault_tests: frozenset[str]
+    fault_tests: frozenset[str]  # EVAL / SIMULATION TRUTH ONLY — never exposed to policies!
 
 
 @dataclass(frozen=True)
 class SimulatedBugEpisode:
-    """Controlled `[SIMULATED JOINT]` latent truth + prior builds + current-build outcomes."""
+    """Controlled `[SIMULATED JOINT]` latent truth + ordered prior builds + current-build outcomes."""
 
     scenario_name: str
     is_simulated: bool
     q_latent: dict[str, float]  # STRICTLY interior in (0, 1)
-    prior_observations: dict[str, tuple[int, int]]  # (n_stable, n_flaky) from builds t < current
+    prior_history: dict[str, tuple[bool, ...]]  # Chronological oldest->newest: True=flaky, False=stable
+    prior_observations: dict[str, tuple[int, int]]  # Summary counts (n_stable, n_flaky) from prior_history
     initial_failed_tests: frozenset[str]
     true_failure_class: dict[str, str]
     rerun_outcomes_table: dict[str, tuple[bool, ...]]  # pre-drawn deterministic-by-seed reruns
     outage_active: bool
+
+
+def compute_static_sole_coverers(candidates: Sequence[CandidateArchRecord]) -> set[str] | None:
+    """Identify tests that uniquely cover >=1 statically impacted prod class before execution.
+
+    Distinction:
+    - A **static sole coverer** is observable pre-execution from `covered_impacted_prod`
+      (it may or may not expose an actual bug).
+    - A **fault-trigger test** (`bug.fault_tests`) is post-hoc ground truth and is NEVER
+      accessed here.
+    Returns `None` when NO candidate carries `covered_impacted_prod` (sole-coverer status
+    is unknown; callers must represent it as `"unknown"`, not guess `False`).
+    """
+    prod_to_tests: dict[str, set[str]] = {}
+    for c in candidates:
+        for prod in c.covered_impacted_prod:
+            prod_to_tests.setdefault(str(prod), set()).add(c.test_name)
+    if not prod_to_tests:
+        return None
+    return {next(iter(ts)) for ts in prod_to_tests.values() if len(ts) == 1}
 
 
 def _draw_interior_stable_q(rng: np.random.Generator) -> float:
@@ -76,8 +119,9 @@ def simulate_bug_episode(
     seed: int,
     n_prior_builds: int = 30,
     k_pre_draw_reruns: int = 2,
+    intermittent_regression_prob: float = 0.30,
 ) -> SimulatedBugEpisode:
-    """Generate one reproducible `[SIMULATED JOINT]` episode with known interior `q_latent`."""
+    """Generate one reproducible `[SIMULATED JOINT]` episode with ordered `prior_history`."""
     if scenario_name not in SCENARIO_NAMES:
         raise ValueError(f"Unknown scenario_name: '{scenario_name}'")
     rng = np.random.default_rng(seed)
@@ -109,7 +153,6 @@ def simulate_bug_episode(
         k_nf = max(1, int(round(len(non_faults) * 0.10))) if non_faults else 0
         if k_nf:
             flaky_set.update(rng.choice(non_faults, size=min(k_nf, len(non_faults)), replace=False).tolist())
-        # Force ALL triggers (incl. sole coverers) to be flaky with elevated p_flaky in [0.15, 0.50]
         for ft in faults:
             flaky_set.add(ft)
             p_flaky_latent[ft] = float(rng.uniform(0.15, 0.50))
@@ -130,10 +173,10 @@ def simulate_bug_episode(
             flaky_set.update(rng.choice(non_faults, size=min(k_nf, len(non_faults)), replace=False).tolist())
         for ft in faults:
             flaky_set.add(ft)
-            # Final drifted latent rate is 0.35 after starting stable at 0.02
             p_flaky_latent[ft] = 0.35
 
     q_latent: dict[str, float] = {}
+    prior_hist: dict[str, tuple[bool, ...]] = {}
     prior_obs: dict[str, tuple[int, int]] = {}
     for t in test_names:
         if t in p_flaky_latent:
@@ -146,21 +189,28 @@ def simulate_bug_episode(
         q_latent[t] = 1.0 - pf
 
         if scenario_name == "S4_cold_start_unseen":
-            # Cold start: 0 to 5 prior builds
             n_b = int(rng.integers(0, 6))
-            n_f = int(rng.binomial(n_b, pf)) if n_b > 0 else 0
-            prior_obs[t] = (n_b - n_f, n_f)
+            seq = tuple(bool(x) for x in (rng.random(n_b) < pf)) if n_b > 0 else ()
         elif scenario_name == "S7_nonstationary_drift" and t in faults:
-            # First 20 builds at 0.02, last 10 builds drifted to 0.35
-            f1 = int(rng.binomial(20, 0.02))
-            f2 = int(rng.binomial(10, 0.35))
-            prior_obs[t] = (30 - (f1 + f2), f1 + f2)
+            # Ordered drift: first 20 builds at 0.02, final 10 builds drifted to 0.35
+            n_early = max(1, int(round(n_prior_builds * (2.0 / 3.0))))
+            n_late = max(1, n_prior_builds - n_early)
+            early = rng.random(n_early) < 0.02
+            late = rng.random(n_late) < 0.35
+            seq = tuple(bool(x) for x in np.concatenate([early, late]))
         elif scenario_name == "S6_deterministic_regression_on_flaky" and t in faults:
-            # Explicit flaky history (30 builds, 6 flips = 20%)
-            prior_obs[t] = (24, 6)
+            # Explicit flaky history: 30 builds, 6 flips (20%), deterministically ordered by seed
+            n_s6 = max(6, n_prior_builds)
+            arr = np.zeros(n_s6, dtype=bool)
+            arr[:6] = True
+            rng.shuffle(arr)
+            seq = tuple(bool(x) for x in arr)
         else:
-            n_f = int(rng.binomial(n_prior_builds, pf))
-            prior_obs[t] = (n_prior_builds - n_f, n_f)
+            seq = tuple(bool(x) for x in (rng.random(n_prior_builds) < pf)) if n_prior_builds > 0 else ()
+
+        prior_hist[t] = seq
+        n_f = sum(1 for x in seq if x)
+        prior_obs[t] = (len(seq) - n_f, n_f)
 
     # Current-build initial failures & rerun outcomes
     initial_failed: set[str] = set()
@@ -180,7 +230,6 @@ def simulate_bug_episode(
             initial_failed.add(t)
             true_cls[t] = "regression_associated"
             if scenario_name == "S6_deterministic_regression_on_flaky":
-                # Deterministic regression -> Fail -> Fail guaranteed on both reruns!
                 rerun_table[t] = tuple([True] * k_pre_draw_reruns)
             elif t in flaky_set and scenario_name in (
                 "S2_adversarial_25pct_fault_flaky",
@@ -188,10 +237,7 @@ def simulate_bug_episode(
                 "S4_cold_start_unseen",
                 "S7_nonstationary_drift",
             ):
-                # Adversarial intermittent regression: small chance of passing on rerun (1 - pf) vs deterministic fail!
-                # Wait: model 70% deterministic regression / 30% intermittent-hiding bug on flaky triggers in S2/S3
-                # so both Fail->Fail and Fail->Pass risk are genuinely stress-tested!
-                intermittent = bool(rng.random() < 0.30)
+                intermittent = bool(rng.random() < intermittent_regression_prob)
                 if intermittent:
                     rerun_table[t] = tuple(bool(rng.random() < pf) for _ in range(k_pre_draw_reruns))
                 else:
@@ -201,19 +247,18 @@ def simulate_bug_episode(
         elif t in env_victims:
             initial_failed.add(t)
             true_cls[t] = "environment_related"
-            # Correlated persistent infrastructure outage fails on canary probe too!
             rerun_table[t] = tuple([True] * k_pre_draw_reruns)
         elif t in flaky_set:
             if bool(rng.random() < pf):
                 initial_failed.add(t)
                 true_cls[t] = "flaky_candidate"
-                # Flaky non-fault fails rarely on rerun (fails w/ prob pf, otherwise flips to Pass!)
                 rerun_table[t] = tuple(bool(rng.random() < pf) for _ in range(k_pre_draw_reruns))
 
     return SimulatedBugEpisode(
         scenario_name=scenario_name,
         is_simulated=True,
         q_latent=q_latent,
+        prior_history=prior_hist,
         prior_observations=prior_obs,
         initial_failed_tests=frozenset(initial_failed),
         true_failure_class=true_cls,
@@ -223,17 +268,17 @@ def simulate_bug_episode(
 
 
 def _rank_for_policy(
-    bug: BugScenarioData,
+    candidates: Sequence[CandidateArchRecord],
     policy_name: str,
     rel_estimates: dict[str, float],
     seed: int,
+    p5_two_stage_config: Mapping[str, Any] | None = None,
 ) -> list[str]:
-    recs = bug.candidates
     if policy_name == "P1_punitive_iq_no_rerun":
         return [
             r.test_name
             for r in sorted(
-                recs,
+                candidates,
                 key=lambda r: (
                     -(r.static_relevance * rel_estimates[r.test_name] / (1.0 + math.log1p(max(r.duration_seconds, 0.0)))),
                     r.duration_seconds,
@@ -242,23 +287,27 @@ def _rank_for_policy(
             )
         ]
     if policy_name == "P5_combined_twostage_nonpunitive":
+        p5_cfg = dict(DEFAULT_P5_TWO_STAGE_CONFIG)
+        if p5_two_stage_config:
+            p5_cfg.update(p5_two_stage_config)
         return [
             d.test_name
             for d in rank_two_stage(
-                recs,
-                max_hops=2,
-                include_inferred=True,
-                coverage_mode="tiered_after_mirror",
-                stage2_mode="diverse_within_tier",
-                tie_break="duration",
+                candidates,
+                max_hops=int(p5_cfg["max_hops"]),
+                include_inferred=bool(p5_cfg["include_inferred"]),
+                include_co_change=bool(p5_cfg["include_co_change"]),
+                coverage_mode=str(p5_cfg["coverage_mode"]),
+                stage2_mode=str(p5_cfg["stage2_mode"]),
+                tie_break=str(p5_cfg["tie_break"]),
                 seed=seed,
             )
         ]
-    # P0, P2, P3, P4 preserve strong flat_dampened_v21 order (NO punitive demotion!)
+    # P0, P2, P3*, P4 preserve strong flat_dampened_v21 order (NO punitive demotion!)
     return [
         r.test_name
         for r in sorted(
-            recs,
+            candidates,
             key=lambda r: (
                 -(r.static_relevance / (1.0 + math.log1p(max(r.duration_seconds, 0.0)))),
                 r.duration_seconds,
@@ -279,8 +328,12 @@ def evaluate_episode_policy(
     global_prior_flaky_rate: float = 0.0365,
     ci_level: float = 0.90,
     seed: int = 42,
+    p5_two_stage_config: Mapping[str, Any] | None = None,
 ) -> dict[str, object]:
-    """Run one policy causally on one simulated episode and return exact metrics."""
+    """Run one policy causally on one simulated episode and return exact metrics.
+
+    Oracle-leakage guarantee: `bug.fault_tests` is NEVER read before `run_build_triage` finishes.
+    """
     durations = {c.test_name: max(c.duration_seconds, 1e-3) for c in bug.candidates}
     suite_dur = sum(durations.values())
     primary_cap = suite_dur * primary_budget_frac
@@ -296,18 +349,24 @@ def evaluate_episode_policy(
             decay=recency_decay,
             ci_level=ci_level,
         )
-        n_s, n_f = episode.prior_observations[c.test_name]
-        if n_s > 0 or n_f > 0:
-            est.update_batch_counts(n_s, n_f)
+        # Strictly chronological replay (oldest -> newest) so `decay < 1.0` tracks drift accurately!
+        for is_flaky_obs in episode.prior_history[c.test_name]:
+            est.update_flaky_observation(bool(is_flaky_obs))
         snap = est.estimate()
         estimators[c.test_name] = est
         rel_map[c.test_name] = snap
         q_mean_map[c.test_name] = snap.q_reliability_mean
 
-    ordered = _rank_for_policy(bug, cfg.policy_name, q_mean_map, seed=seed)
+    ordered = _rank_for_policy(
+        bug.candidates,
+        cfg.policy_name,
+        q_mean_map,
+        seed=seed,
+        p5_two_stage_config=p5_two_stage_config,
+    )
     changed_coverers = {c.test_name for c in bug.candidates if c.static_relevance > 0.0}
-    # Sole coverer: single trigger test or single coverer of changed code
-    sole_coverers = set(bug.fault_tests) if len(bug.fault_tests) == 1 else set()
+    # Pre-execution static/coverage sole coverers ONLY (None when coverage unavailable!)
+    sole_coverers = compute_static_sole_coverers(bug.candidates)
 
     def _rerun_fn(tname: str, attempt: int) -> bool:
         seq = episode.rerun_outcomes_table.get(tname, ())
@@ -332,9 +391,9 @@ def evaluate_episode_policy(
 
     decisions = res["decisions"]
     dec_by_test = {d.test_name: d for d in decisions}
-    faults = set(bug.fault_tests)
 
-    # Metrics
+    # --- Evaluation-only ground-truth section (NEVER visible to policy above) ---
+    faults = set(bug.fault_tests)
     surfaced_regs = [
         ft for ft in faults
         if ft in dec_by_test and dec_by_test[ft].classification in ("regression_associated", "inconclusive")
@@ -347,7 +406,6 @@ def evaluate_episode_policy(
     detection_rate = len(surfaced_regs) / max(len(faults), 1)
     false_suppression_rate = len(false_suppressed) / max(len(faults), 1)
 
-    # False regression alerts before first surfaced true regression (or across executed failures)
     wasted_flaky = 0
     for d in decisions:
         if d.test_name in faults and d.classification in ("regression_associated", "inconclusive"):
@@ -355,19 +413,23 @@ def evaluate_episode_policy(
         if d.test_name not in faults and d.classification == "regression_associated":
             wasted_flaky += 1
 
-    # Time to first detection (primary + rerun seconds spent up to surfaced regression)
-    ttfd: float | None = None
+    # Track BOTH TTFD definitions explicitly (undetected censored at suite_dur)
+    ttfd_reg: float | None = None
+    ttfd_surfaced: float | None = None
     elapsed_p = 0.0
     elapsed_r = 0.0
     for tname in res["executed_tests"]:
         elapsed_p += durations[tname]
         if tname in dec_by_test:
-            elapsed_r += dec_by_test[tname].rerun_cost_seconds
-            if tname in faults and dec_by_test[tname].classification == "regression_associated":
-                ttfd = elapsed_p + elapsed_r
-                break
+            d = dec_by_test[tname]
+            elapsed_r += d.rerun_cost_seconds + d.canary_cost_seconds
+            if tname in faults:
+                if ttfd_surfaced is None and d.classification in ("regression_associated", "inconclusive"):
+                    ttfd_surfaced = elapsed_p + elapsed_r
+                if ttfd_reg is None and d.classification == "regression_associated":
+                    ttfd_reg = elapsed_p + elapsed_r
+                    break
 
-    # Posterior coverage strictly against KNOWN interior q_latent ∈ (0, 1)
     cov_by_tier: dict[str, list[float]] = {}
     for c in bug.candidates:
         post = estimators[c.test_name].estimate()
@@ -375,7 +437,6 @@ def evaluate_episode_policy(
         hit = 1.0 if (post.q_ci_low <= ql <= post.q_ci_high) else 0.0
         cov_by_tier.setdefault(post.evidence_tier, []).append(hit)
 
-    # Failure confusion tuples for 4-way Macro-F1 & calibration
     triage_pairs = [
         (
             episode.true_failure_class.get(d.test_name, "inconclusive"),
@@ -387,23 +448,30 @@ def evaluate_episode_policy(
 
     return {
         "fault_detection_rate": float(detection_rate),
-        "ttfd_seconds": ttfd if ttfd is not None else float(suite_dur),
-        "ttfd_found": 1.0 if ttfd is not None else 0.0,
+        "ttfd_seconds": ttfd_reg if ttfd_reg is not None else float(suite_dur),
+        "ttfd_found": 1.0 if ttfd_reg is not None else 0.0,
+        "ttfd_surfaced_seconds": ttfd_surfaced if ttfd_surfaced is not None else float(suite_dur),
+        "ttfd_surfaced_found": 1.0 if ttfd_surfaced is not None else 0.0,
         "wasted_flaky_alerts": float(wasted_flaky),
         "false_suppression_rate": float(false_suppression_rate),
         "missed_regression": float(missed_regression),
         "num_reruns": float(res["num_reruns"]),
         "primary_cost_seconds": float(res["primary_cost_seconds"]),
+        "own_rerun_cost_seconds": float(res["own_rerun_cost_seconds"]),
+        "canary_cost_seconds": float(res["canary_cost_seconds"]),
         "rerun_cost_seconds": float(res["rerun_cost_seconds"]),
         "total_cost_seconds": float(res["total_cost_seconds"]),
         "rerun_cost_frac": float(res["rerun_cost_seconds"] / max(suite_dur, 1e-9)),
         "total_cost_frac": float(res["total_cost_seconds"] / max(suite_dur, 1e-9)),
         "triage_pairs": triage_pairs,
         "q_latent_cov_by_tier": {k: float(np.mean(v)) for k, v in cov_by_tier.items()},
+        "q_latent_cov_counts": {k: (sum(v), len(v)) for k, v in cov_by_tier.items()},
+        "ordered_tests": tuple(ordered),
+        "decisions": tuple(decisions),
     }
 
 
-def tune_lopo_p4_thresholds(
+def tune_lopo_policy_thresholds(
     train_bugs: Sequence[BugScenarioData],
     train_episodes_by_bug: dict[tuple[str, int], list[SimulatedBugEpisode]],
     p_flaky_grid: Sequence[float],
@@ -414,24 +482,47 @@ def tune_lopo_p4_thresholds(
     recency_decay: float,
     global_prior_flaky_rate: float,
     held_out_project: str,
+    policy_name: str = "P4_selective_rerun_calibrated",
+    ci_level: float = 0.90,
+    flaky_flag_threshold: float = 0.10,
+    k_max_reruns: int = 1,
+    canary_min_observed_exec: int = 4,
+    canary_min_observed_fails: int = 3,
+    canary_fail_rate_trigger: float = 0.25,
+    canary_min_probes: int = 2,
+    loss_weights: Mapping[str, float] | None = None,
+    p5_two_stage_config: Mapping[str, Any] | None = None,
+    seed: int = 42,
 ) -> tuple[float, float]:
-    """Select `(p_flaky_thr, uncertainty_thr)` strictly on non-held-out projects!
+    """Select `(p_flaky_thr, uncertainty_thr)` strictly on non-held-out projects.
 
-    Objective minimizes `(10 * false_suppression + 5 * missed_reg + wasted_flaky + 2 * rerun_cost_frac)`
-    purely on `train_bugs` — asserts zero overlap with `held_out_project`.
+    Supports separate tuning for `P4_selective_rerun_calibrated` and
+    `P5_combined_twostage_nonpunitive` under each policy's actual execution order.
     """
     for b in train_bugs:
         if b.project == held_out_project:
             raise AssertionError(f"LOPO leakage detected: held-out project '{held_out_project}' in train_bugs!")
+
+    weights = dict(DEFAULT_LOPO_LOSS_WEIGHTS)
+    if loss_weights:
+        weights.update({k: float(v) for k, v in loss_weights.items()})
 
     best_score = float("inf")
     best_pair = (float(p_flaky_grid[0]), float(uncertainty_grid[0]))
     for p_thr in p_flaky_grid:
         for u_thr in uncertainty_grid:
             cfg = PolicyConfig(
-                policy_name="P4_selective_rerun_calibrated",
+                policy_name=policy_name,
                 rerun_p_flaky_threshold=float(p_thr),
                 rerun_uncertainty_threshold=float(u_thr),
+                flaky_flag_threshold=flaky_flag_threshold,
+                k_max_reruns=k_max_reruns,
+                canary_min_observed_exec=canary_min_observed_exec,
+                canary_min_observed_fails=canary_min_observed_fails,
+                canary_fail_rate_trigger=canary_fail_rate_trigger,
+                canary_min_probes=canary_min_probes,
+                use_canary_probe=True,
+                uncapped_reruns=False,
             )
             losses: list[float] = []
             for b in train_bugs:
@@ -445,12 +536,15 @@ def tune_lopo_p4_thresholds(
                         prior_strength_kappa=prior_strength_kappa,
                         recency_decay=recency_decay,
                         global_prior_flaky_rate=global_prior_flaky_rate,
+                        ci_level=ci_level,
+                        seed=seed,
+                        p5_two_stage_config=p5_two_stage_config,
                     )
                     loss = (
-                        10.0 * float(m["false_suppression_rate"])
-                        + 5.0 * float(m["missed_regression"])
-                        + float(m["wasted_flaky_alerts"])
-                        + 2.0 * float(m["rerun_cost_frac"])
+                        weights["false_suppression_rate"] * float(m["false_suppression_rate"])
+                        + weights["missed_regression"] * float(m["missed_regression"])
+                        + weights["wasted_flaky_alerts"] * float(m["wasted_flaky_alerts"])
+                        + weights["rerun_cost_frac"] * float(m["rerun_cost_frac"])
                     )
                     losses.append(loss)
             mean_loss = float(np.mean(losses)) if losses else float("inf")
@@ -460,18 +554,55 @@ def tune_lopo_p4_thresholds(
     return best_pair
 
 
+def tune_lopo_p4_thresholds(
+    train_bugs: Sequence[BugScenarioData],
+    train_episodes_by_bug: dict[tuple[str, int], list[SimulatedBugEpisode]],
+    p_flaky_grid: Sequence[float],
+    uncertainty_grid: Sequence[float],
+    primary_budget_frac: float,
+    rerun_budget_frac: float,
+    prior_strength_kappa: float,
+    recency_decay: float,
+    global_prior_flaky_rate: float,
+    held_out_project: str,
+    ci_level: float = 0.90,
+    seed: int = 42,
+) -> tuple[float, float]:
+    """Backward-compatible wrapper for `P4_selective_rerun_calibrated` LOPO tuning."""
+    return tune_lopo_policy_thresholds(
+        train_bugs=train_bugs,
+        train_episodes_by_bug=train_episodes_by_bug,
+        p_flaky_grid=p_flaky_grid,
+        uncertainty_grid=uncertainty_grid,
+        primary_budget_frac=primary_budget_frac,
+        rerun_budget_frac=rerun_budget_frac,
+        prior_strength_kappa=prior_strength_kappa,
+        recency_decay=recency_decay,
+        global_prior_flaky_rate=global_prior_flaky_rate,
+        held_out_project=held_out_project,
+        policy_name="P4_selective_rerun_calibrated",
+        ci_level=ci_level,
+        seed=seed,
+    )
+
+
 def compute_triage_macro_metrics(
     all_pairs: Sequence[tuple[str, str, float]],
 ) -> dict[str, object]:
-    """Compute 4-way Macro-F1, confusion matrix, and correctness calibration metrics."""
+    """Compute 4-way Macro-F1 (disclosing included/excluded classes), confusion matrix, and
+    diagnosis-correctness confidence calibration (`1[y_true == y_pred]` vs `confidence`).
+    """
     if not all_pairs:
         return {
             "n_decisions": 0,
             "macro_f1": float("nan"),
+            "classes_present_in_macro_f1": [],
+            "classes_excluded_zero_support": list(VALID_CLASSES),
+            "per_class": {},
             "confusion_matrix": {},
-            "correctness_brier": float("nan"),
-            "correctness_log_loss": float("nan"),
-            "correctness_adaptive_ece": float("nan"),
+            "diagnosis_correctness_brier": float("nan"),
+            "diagnosis_correctness_log_loss": float("nan"),
+            "diagnosis_correctness_adaptive_ece": float("nan"),
         }
     idx_map = {c: i for i, c in enumerate(VALID_CLASSES)}
     cm = np.zeros((len(VALID_CLASSES), len(VALID_CLASSES)), dtype=int)
@@ -484,26 +615,40 @@ def compute_triage_macro_metrics(
         corr_p.append(min(max(float(conf), 0.0), 1.0))
 
     f1s: list[float] = []
-    for i in range(len(VALID_CLASSES)):
-        tp = cm[i, i]
-        fp = cm[:, i].sum() - tp
-        fn = cm[i, :].sum() - tp
+    included: list[str] = []
+    excluded: list[str] = []
+    per_class: dict[str, dict[str, float | int | None]] = {}
+    for i, cname in enumerate(VALID_CLASSES):
+        tp = int(cm[i, i])
+        fp = int(cm[:, i].sum() - tp)
+        fn = int(cm[i, :].sum() - tp)
+        support = tp + fn
         denom = 2 * tp + fp + fn
-        if denom > 0:
-            f1s.append(float(2 * tp / denom))
+        prec = float(tp / (tp + fp)) if (tp + fp) > 0 else None
+        rec = float(tp / (tp + fn)) if (tp + fn) > 0 else None
+        f1 = float(2 * tp / denom) if denom > 0 else None
+        per_class[cname] = {"support": support, "tp": tp, "fp": fp, "fn": fn, "precision": prec, "recall": rec, "f1": f1}
+        if f1 is not None:
+            f1s.append(f1)
+            included.append(cname)
+        else:
+            excluded.append(cname)
 
     y_arr = np.asarray(corr_y, dtype=int)
     p_arr = np.asarray(corr_p, dtype=float)
     return {
         "n_decisions": len(all_pairs),
         "macro_f1": float(np.mean(f1s)) if f1s else float("nan"),
+        "classes_present_in_macro_f1": included,
+        "classes_excluded_zero_support": excluded,
+        "per_class": per_class,
         "confusion_matrix": {
             VALID_CLASSES[r]: {VALID_CLASSES[c]: int(cm[r, c]) for c in range(len(VALID_CLASSES))}
             for r in range(len(VALID_CLASSES))
         },
-        "correctness_brier": float(np.mean((p_arr - y_arr) ** 2)),
-        "correctness_log_loss": safe_log_loss(y_arr, p_arr),
-        "correctness_adaptive_ece": adaptive_expected_calibration_error(y_arr, p_arr, n_bins=10),
+        "diagnosis_correctness_brier": float(np.mean((p_arr - y_arr) ** 2)),
+        "diagnosis_correctness_log_loss": safe_log_loss(y_arr, p_arr),
+        "diagnosis_correctness_adaptive_ece": adaptive_expected_calibration_error(y_arr, p_arr, n_bins=10),
     }
 
 

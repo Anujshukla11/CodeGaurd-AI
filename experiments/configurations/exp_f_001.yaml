@@ -1,7 +1,7 @@
 # EXP-F-001: Non-Punitive Flaky-Test Triage & Selective Reruns (`T-023`, `H4`)
-# DO NOT RUN FULL EXPERIMENT UNTIL IMPLEMENTATION, TESTS & PROTOCOL ARE APPROVED.
+# DO NOT RUN FULL EXPERIMENT UNTIL EXPLICIT RUN APPROVAL IS GRANTED.
 experiment_id: EXP-F-001
-status: implemented_awaiting_run_approval
+status: remediated_awaiting_run_approval
 dataset_sources:
   defects4j_candidates: defects4j_5_projects_prioritization_candidates_v3
   flakeflagger_rates: flakeflagger_test_results_nonzero_flaky_rates
@@ -11,6 +11,17 @@ primary_budgets: [0.10, 0.25, 0.50]
 rerun_budget_caps: [0.00, 0.05, 0.10, 0.20]
 n_prior_builds: 30
 ci_level: 0.90
+# Explicit reference budget used for LOPO threshold tuning (held-out project strictly excluded)
+lopo_tuning_budget:
+  primary_budget: 0.25
+  rerun_budget_cap: 0.10
+lopo_loss_weights:
+  false_suppression_rate: 10.0
+  missed_regression: 5.0
+  wasted_flaky_alerts: 1.0
+  rerun_cost_frac: 2.0
+# Whether P5 reuses P4 LOPO thresholds (False = P5 tuned independently on its own execution order!)
+p5_separate_lopo_tuning: true
 # Explicitly labeled FIXED parameters (never tuned on held-out projects)
 fixed_parameters:
   prior_strength_kappa: 5.0
@@ -20,15 +31,39 @@ fixed_parameters:
   canary_min_observed_exec: 4
   canary_min_observed_fails: 3
   canary_fail_rate_trigger: 0.25
+  canary_min_probes: 2
   global_prior_flaky_rate: 0.0365
+  intermittent_regression_prob: 0.30
+# Explicit P5 two-stage configuration (no hidden hardcoded defaults in Python)
+p5_two_stage_config:
+  max_hops: 2
+  include_inferred: true
+  include_co_change: false
+  coverage_mode: tiered_after_mirror
+  stage2_mode: diverse_within_tier
+  tie_break: duration
+# Uncapped reference runs showing brute-force cost upper bounds (reported separately from capped budgets)
+uncapped_p3_references:
+  - name: P3_rerun_all_k1_uncapped
+    k_max_reruns: 1
+  - name: P3_rerun_all_k2_uncapped
+    k_max_reruns: 2
 # Explicitly labeled LOPO-TUNED parameters (tuned strictly on 4 training projects per fold)
 lopo_tuned_grids:
   rerun_p_flaky_threshold: [0.02, 0.05, 0.10, 0.20]
   rerun_uncertainty_threshold: [0.10, 0.20, 0.35]
-# Sensitivity sweeps (reported separately, never selected on held-out projects)
+# Sensitivity sweeps (executed explicitly on targeted regimes using fixed reference budget)
 sensitivity_sweeps:
+  enabled: true
+  scenarios:
+    - S4_cold_start_unseen
+    - S7_nonstationary_drift
+  budget:
+    primary_budget: 0.25
+    rerun_budget_cap: 0.10
   prior_strength_kappa: [2.0, 5.0, 10.0, 20.0]
   recency_decay: [0.90, 0.95, 1.0]
+# 9 scenario entries across 8 scenario families (S0-S7; S1 splits into 5% and 10% rates)
 scenarios:
   - S0_clean_reference
   - S1_uniform_overlap_5pct
@@ -40,6 +75,7 @@ scenarios:
   - S6_deterministic_regression_on_flaky
   - S7_nonstationary_drift
 statistical_independence_note: >
-  20 seeds x 141 bug instances across 5 repositories MUST NOT be described as
-  2,820 independent real-world observations. Report per-project breakdowns for
-  all 5 repos, seed-level IQR, and paired bug-level seed means separately.
+  20 seeds x 141 bug instances across 5 repositories (9 scenario entries / 8 families)
+  MUST NOT be described as 2,820 independent real-world observations. Report per-project
+  breakdowns for all 5 repos, Lang vs non-Lang slices, seed-level IQR across all metrics,
+  and paired bug-level seed means separately.

@@ -48,7 +48,12 @@ def explain_triage_decision(
         "rerun_outcomes_failed": list(decision.rerun_outcomes),
         "initial_failure_recorded": decision.initial_failure_recorded,
         "sole_coverer_warning": decision.sole_coverer_warning,
+        "sole_coverer_status": decision.sole_coverer_status,
         "used_canary_probe": decision.used_canary_probe,
+        "canary_test_name": decision.canary_test_name,
+        "canary_test_names": list(decision.canary_test_names),
+        "canary_cost_seconds": round(decision.canary_cost_seconds, 4),
+        "suspected_env_outage": decision.suspected_env_outage,
     }
     if reliability.runtime_mean is not None:
         signals["runtime_mean_seconds"] = reliability.runtime_mean
@@ -132,3 +137,4 @@ def explain_ranking_decision(
             "a high-ranked test is not guaranteed to fail."
         ),
     )
+

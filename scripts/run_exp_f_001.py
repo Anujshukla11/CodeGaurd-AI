@@ -1,15 +1,20 @@
-"""CLI runner for EXP-F-001 (`T-023`) — NOT EXECUTED until protocol approval.
+"""CLI runner for EXP-F-001 (`T-023`) — gated and NOT executed until approval.
 
-Writes strictly to `experiments/results/exp_f_001_results.json`.
+Writes strictly to `experiments/results/exp_f_001_results.json` (unless `--output` is set).
+Refuses to overwrite existing output files without explicit `--overwrite`.
 Preserves ALL existing EXP-P, EXP-Q, and EXP-R artifacts untouched.
 """
 
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
+import hashlib
 import json
 from pathlib import Path
+import subprocess
 import sys
+from typing import Any, Mapping, Sequence
 
 import numpy as np
 import pandas as pd
@@ -22,21 +27,75 @@ if str(REPO_ROOT) not in sys.path:
 from benchmark.defects4j.loader import resolve_defects4j_dir  # noqa: E402
 from benchmark.evaluation.exp_f_001_harness import (  # noqa: E402
     BugScenarioData,
+    SCENARIO_FAMILIES,
     adjust_family_p_values,
     compute_triage_macro_metrics,
     evaluate_episode_policy,
     paired_policy_summary,
     simulate_bug_episode,
-    tune_lopo_p4_thresholds,
+    tune_lopo_policy_thresholds,
 )
-from benchmark.flakeflagger.loader import load_flakeflagger_dataset  # noqa: E402
+from benchmark.flakeflagger.loader import load_flakeflagger_dataset, resolve_flakeflagger_dir  # noqa: E402
 from ml.failure_analysis.triage import PolicyConfig  # noqa: E402
 from ml.test_ranking.two_stage import CandidateArchRecord  # noqa: E402
 
+METRIC_KEYS = (
+    "fault_detection_rate",
+    "ttfd_seconds",
+    "ttfd_found",
+    "ttfd_surfaced_seconds",
+    "ttfd_surfaced_found",
+    "wasted_flaky_alerts",
+    "false_suppression_rate",
+    "missed_regression",
+    "num_reruns",
+    "own_rerun_cost_seconds",
+    "canary_cost_seconds",
+    "rerun_cost_seconds",
+    "rerun_cost_frac",
+    "total_cost_frac",
+)
+PAIRED_METRIC_FAMILIES = (
+    "wasted_flaky_alerts",
+    "false_suppression_rate",
+    "missed_regression",
+    "ttfd_seconds",
+    "rerun_cost_frac",
+)
+CAPPED_POLICIES = (
+    "P0_ordinary_no_reliability",
+    "P1_punitive_iq_no_rerun",
+    "P2_nonpunitive_flag_no_rerun",
+    "P3_rerun_all_k1_capped",
+    "P3_rerun_all_k2_capped",
+    "P4_selective_rerun_calibrated",
+    "P5_combined_twostage_nonpunitive",
+)
 
-def _load_bugs() -> list[BugScenarioData]:
+
+def _sha256_file(path: Path) -> str | None:
+    if not path.is_file():
+        return None
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _git_sha() -> str:
+    try:
+        return subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=str(REPO_ROOT), text=True, stderr=subprocess.DEVNULL
+        ).strip()
+    except Exception:
+        return "unknown"
+
+
+def _load_bugs() -> tuple[list[BugScenarioData], Path]:
     d4j_dir = resolve_defects4j_dir()
-    df = pd.read_parquet(d4j_dir / "traces" / "prioritization_candidates_v3.parquet")
+    p_path = d4j_dir / "traces" / "prioritization_candidates_v3.parquet"
+    df = pd.read_parquet(p_path)
     bugs: list[BugScenarioData] = []
     for (pid, bid), grp in df.groupby(["project", "bug_id"], sort=True):
         faults = frozenset(grp.loc[grp["is_pre_existing_trigger"] == 1, "test_class"].astype(str))
@@ -61,102 +120,174 @@ def _load_bugs() -> list[BugScenarioData]:
             for _, r in grp.iterrows()
         )
         bugs.append(BugScenarioData(project=str(pid), bug_id=int(bid), candidates=recs, fault_tests=faults))
-    return bugs
+    return bugs, p_path
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="EXP-F-001 runner (requires explicit execution flag).")
-    parser.add_argument(
-        "--approved-full-run",
-        action="store_true",
-        help="Explicit safeguard preventing accidental execution before protocol approval.",
+def _aggregate_cov_counts(cov_count_dicts: Sequence[Mapping[str, tuple[float, int]]]) -> dict[str, dict[str, float | int]]:
+    totals: dict[str, list[float]] = {}
+    for d in cov_count_dicts:
+        for tier, (hits, n) in d.items():
+            cur = totals.setdefault(tier, [0.0, 0.0])
+            cur[0] += float(hits)
+            cur[1] += float(n)
+    return {
+        tier: {"hits": int(round(h)), "n": int(round(n)), "coverage": float(h / n) if n > 0 else float("nan")}
+        for tier, (h, n) in sorted(totals.items())
+    }
+
+
+def _policy_cfg_for(
+    pname: str,
+    p_thr: float,
+    u_thr: float,
+    fixed: Mapping[str, Any],
+    k_override: int | None = None,
+    uncapped: bool = False,
+) -> PolicyConfig:
+    k_val = int(k_override) if k_override is not None else (2 if "k2" in pname else int(fixed["k_max_reruns"]))
+    return PolicyConfig(
+        policy_name=pname,
+        rerun_p_flaky_threshold=p_thr,
+        rerun_uncertainty_threshold=u_thr,
+        flaky_flag_threshold=float(fixed["flaky_flag_threshold"]),
+        k_max_reruns=k_val,
+        canary_min_observed_exec=int(fixed["canary_min_observed_exec"]),
+        canary_min_observed_fails=int(fixed["canary_min_observed_fails"]),
+        canary_fail_rate_trigger=float(fixed["canary_fail_rate_trigger"]),
+        canary_min_probes=int(fixed["canary_min_probes"]),
+        use_canary_probe=pname.startswith(("P4_", "P5_")),
+        uncapped_reruns=uncapped,
     )
-    args = parser.parse_args()
-    if not args.approved_full_run:
-        print("Safeguard: EXP-F-001 execution is gated. Pass --approved-full-run only after review approval.")
-        return
 
-    cfg = yaml.safe_load((REPO_ROOT / "experiments" / "configurations" / "exp_f_001.yaml").read_text(encoding="utf-8"))
-    bugs = _load_bugs()
+
+def run_experiment(
+    cfg: Mapping[str, Any],
+    bugs: Sequence[BugScenarioData],
+    emp_rates: np.ndarray,
+    dataset_metadata: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Execute EXP-F-001 purely from `cfg` with zero hardcoded budget/threshold overrides."""
     projects = sorted({b.project for b in bugs})
-    ff = load_flakeflagger_dataset(feature_set="full", include_empirical_rates=True)
-    flaky_rows = ff.dataframe[ff.dataframe["flaky"] == 1]
-    emp_rates = (1.0 - flaky_rows["empirical_pass_rate"].dropna().to_numpy(dtype=float))
-    emp_rates = emp_rates[emp_rates > 0.0]
-
+    project_bug_counts = {pid: sum(1 for b in bugs if b.project == pid) for pid in projects}
     fixed = cfg["fixed_parameters"]
     grids = cfg["lopo_tuned_grids"]
     seeds = [int(s) for s in cfg["seeds"]]
-    metric_keys = (
-        "fault_detection_rate",
-        "ttfd_seconds",
-        "wasted_flaky_alerts",
-        "false_suppression_rate",
-        "missed_regression",
-        "num_reruns",
-        "rerun_cost_seconds",
-        "rerun_cost_frac",
-        "total_cost_frac",
-    )
+    primary_budgets = [float(x) for x in cfg["primary_budgets"]]
+    rerun_budget_caps = [float(x) for x in cfg["rerun_budget_caps"]]
+    ci_level = float(cfg["ci_level"])
+    tuning_budget = cfg["lopo_tuning_budget"]
+    tune_pb = float(tuning_budget["primary_budget"])
+    tune_rb = float(tuning_budget["rerun_budget_cap"])
+    loss_weights = cfg.get("lopo_loss_weights")
+    p5_separate = bool(cfg.get("p5_separate_lopo_tuning", True))
+    p5_two_stage_cfg = cfg.get("p5_two_stage_config")
+    intermittent_prob = float(fixed["intermittent_regression_prob"])
+    uncapped_refs = list(cfg.get("uncapped_p3_references", []))
+    n_boot = int(cfg["n_bootstrap"])
+    n_prior_builds = int(cfg["n_prior_builds"])
 
     out_scenarios: dict[str, object] = {}
     for sc in cfg["scenarios"]:
-        # Pre-generate identical reproducible episodes per (bug, seed) for strict paired evaluation
         ep_map = {
             (b.project, b.bug_id): [
-                simulate_bug_episode(b, sc, emp_rates, seed=s + b.bug_id * 100, n_prior_builds=int(cfg["n_prior_builds"]))
+                simulate_bug_episode(
+                    b,
+                    sc,
+                    emp_rates,
+                    seed=s + b.bug_id * 100,
+                    n_prior_builds=n_prior_builds,
+                    intermittent_regression_prob=intermittent_prob,
+                )
                 for s in seeds
             ]
             for b in bugs
         }
-        # Strict LOPO threshold tuning per held-out project (budget=0.25, rerun_cap=0.10 reference)
-        lopo_thresholds = {
-            hp: tune_lopo_p4_thresholds(
+
+        lopo_p4 = {
+            hp: tune_lopo_policy_thresholds(
                 train_bugs=[b for b in bugs if b.project != hp],
                 train_episodes_by_bug=ep_map,
                 p_flaky_grid=grids["rerun_p_flaky_threshold"],
                 uncertainty_grid=grids["rerun_uncertainty_threshold"],
-                primary_budget_frac=0.25,
-                rerun_budget_frac=0.10,
+                primary_budget_frac=tune_pb,
+                rerun_budget_frac=tune_rb,
                 prior_strength_kappa=float(fixed["prior_strength_kappa"]),
                 recency_decay=float(fixed["recency_decay"]),
                 global_prior_flaky_rate=float(fixed["global_prior_flaky_rate"]),
                 held_out_project=hp,
+                policy_name="P4_selective_rerun_calibrated",
+                ci_level=ci_level,
+                flaky_flag_threshold=float(fixed["flaky_flag_threshold"]),
+                k_max_reruns=int(fixed["k_max_reruns"]),
+                canary_min_observed_exec=int(fixed["canary_min_observed_exec"]),
+                canary_min_observed_fails=int(fixed["canary_min_observed_fails"]),
+                canary_fail_rate_trigger=float(fixed["canary_fail_rate_trigger"]),
+                canary_min_probes=int(fixed["canary_min_probes"]),
+                loss_weights=loss_weights,
+                seed=seeds[0],
             )
             for hp in projects
         }
 
-        sc_res: dict[str, object] = {"lopo_thresholds_by_project": {k: list(v) for k, v in lopo_thresholds.items()}, "budgets": {}}
-        for pb in (0.10, 0.25, 0.50):
-            for rb in (0.00, 0.05, 0.10, 0.20):
-                bkey = f"primary_{int(pb*100)}_rerun_{int(rb*100)}"
-                policies = [
-                    "P0_ordinary_no_reliability",
-                    "P1_punitive_iq_no_rerun",
-                    "P2_nonpunitive_flag_no_rerun",
-                    "P3_rerun_all_capped",
-                    "P4_selective_rerun_calibrated",
-                    "P5_combined_twostage_nonpunitive",
-                ]
-                per_bug_seed_means: dict[str, list[dict[str, float]]] = {p: [] for p in policies}
-                per_seed_means: dict[str, dict[int, list[float]]] = {p: {s: [] for s in seeds} for p in policies}
-                triage_pairs_all: dict[str, list[tuple[str, str, float]]] = {p: [] for p in policies}
+        if p5_separate:
+            lopo_p5 = {
+                hp: tune_lopo_policy_thresholds(
+                    train_bugs=[b for b in bugs if b.project != hp],
+                    train_episodes_by_bug=ep_map,
+                    p_flaky_grid=grids["rerun_p_flaky_threshold"],
+                    uncertainty_grid=grids["rerun_uncertainty_threshold"],
+                    primary_budget_frac=tune_pb,
+                    rerun_budget_frac=tune_rb,
+                    prior_strength_kappa=float(fixed["prior_strength_kappa"]),
+                    recency_decay=float(fixed["recency_decay"]),
+                    global_prior_flaky_rate=float(fixed["global_prior_flaky_rate"]),
+                    held_out_project=hp,
+                    policy_name="P5_combined_twostage_nonpunitive",
+                    ci_level=ci_level,
+                    flaky_flag_threshold=float(fixed["flaky_flag_threshold"]),
+                    k_max_reruns=int(fixed["k_max_reruns"]),
+                    canary_min_observed_exec=int(fixed["canary_min_observed_exec"]),
+                    canary_min_observed_fails=int(fixed["canary_min_observed_fails"]),
+                    canary_fail_rate_trigger=float(fixed["canary_fail_rate_trigger"]),
+                    canary_min_probes=int(fixed["canary_min_probes"]),
+                    loss_weights=loss_weights,
+                    p5_two_stage_config=p5_two_stage_cfg,
+                    seed=seeds[0],
+                )
+                for hp in projects
+            }
+        else:
+            lopo_p5 = dict(lopo_p4)
+
+        sc_res: dict[str, Any] = {
+            "lopo_thresholds_p4_by_project": {k: list(v) for k, v in lopo_p4.items()},
+            "lopo_thresholds_p5_by_project": {k: list(v) for k, v in lopo_p5.items()},
+            "budgets": {},
+            "uncapped_references": {},
+        }
+
+        for pb in primary_budgets:
+            for rb in rerun_budget_caps:
+                bkey = f"primary_{int(round(pb*100))}_rerun_{int(round(rb*100))}"
+                per_bug_seed_means: dict[str, list[dict[str, float]]] = {p: [] for p in CAPPED_POLICIES}
+                per_seed_vals: dict[str, dict[str, dict[int, list[float]]]] = {
+                    p: {mk: {s: [] for s in seeds} for mk in METRIC_KEYS} for p in CAPPED_POLICIES
+                }
+                triage_pairs_all: dict[str, list[tuple[str, str, float]]] = {p: [] for p in CAPPED_POLICIES}
+                triage_pairs_by_proj: dict[str, dict[str, list[tuple[str, str, float]]]] = {
+                    p: {pid: [] for pid in projects} for p in CAPPED_POLICIES
+                }
+                cov_counts_all: dict[str, list[Mapping[str, tuple[float, int]]]] = {p: [] for p in CAPPED_POLICIES}
+                cov_counts_by_proj: dict[str, dict[str, list[Mapping[str, tuple[float, int]]]]] = {
+                    p: {pid: [] for pid in projects} for p in CAPPED_POLICIES
+                }
 
                 for b in bugs:
-                    p_thr, u_thr = lopo_thresholds[b.project]
-                    for p in policies:
-                        pcfg = PolicyConfig(
-                            policy_name="P3_rerun_all" if p == "P3_rerun_all_capped" else p,
-                            rerun_p_flaky_threshold=p_thr,
-                            rerun_uncertainty_threshold=u_thr,
-                            flaky_flag_threshold=float(fixed["flaky_flag_threshold"]),
-                            k_max_reruns=int(fixed["k_max_reruns"]),
-                            canary_min_observed_exec=int(fixed["canary_min_observed_exec"]),
-                            canary_min_observed_fails=int(fixed["canary_min_observed_fails"]),
-                            canary_fail_rate_trigger=float(fixed["canary_fail_rate_trigger"]),
-                            use_canary_probe=p.startswith(("P4_", "P5_")),
-                            uncapped_reruns=False,
-                        )
+                    p4_thr, u4_thr = lopo_p4[b.project]
+                    p5_thr, u5_thr = lopo_p5[b.project]
+                    for p in CAPPED_POLICIES:
+                        p_thr, u_thr = (p5_thr, u5_thr) if p.startswith("P5_") else (p4_thr, u4_thr)
+                        pcfg = _policy_cfg_for(p, p_thr, u_thr, fixed)
                         seed_ms = []
                         for s, ep in zip(seeds, ep_map[(b.project, b.bug_id)]):
                             m = evaluate_episode_policy(
@@ -164,62 +295,266 @@ def main() -> None:
                                 prior_strength_kappa=float(fixed["prior_strength_kappa"]),
                                 recency_decay=float(fixed["recency_decay"]),
                                 global_prior_flaky_rate=float(fixed["global_prior_flaky_rate"]),
+                                ci_level=ci_level,
+                                seed=s,
+                                p5_two_stage_config=p5_two_stage_cfg,
+                            )
+                            seed_ms.append(m)
+                            for mk in METRIC_KEYS:
+                                per_seed_vals[p][mk][s].append(float(m[mk]))
+                            pairs = m["triage_pairs"]  # type: ignore[assignment]
+                            triage_pairs_all[p].extend(pairs)
+                            triage_pairs_by_proj[p][b.project].extend(pairs)
+                            cc = m["q_latent_cov_counts"]  # type: ignore[assignment]
+                            cov_counts_all[p].append(cc)
+                            cov_counts_by_proj[p][b.project].append(cc)
+                        per_bug_seed_means[p].append({mk: float(np.mean([sm[mk] for sm in seed_ms])) for mk in METRIC_KEYS})
+
+                pol_out: dict[str, object] = {}
+                for p in CAPPED_POLICIES:
+                    items = per_bug_seed_means[p]
+                    by_proj = {
+                        pid: {
+                            mk: float(np.mean([items[i][mk] for i, b in enumerate(bugs) if b.project == pid]))
+                            for mk in METRIC_KEYS
+                        }
+                        for pid in projects
+                    }
+                    lang_idx = [i for i, b in enumerate(bugs) if b.project == "Lang"]
+                    non_lang_idx = [i for i, b in enumerate(bugs) if b.project != "Lang"]
+                    seed_iqrs = {}
+                    for mk in METRIC_KEYS:
+                        s_means = [float(np.mean(per_seed_vals[p][mk][s])) for s in seeds]
+                        seed_iqrs[mk] = [
+                            float(np.quantile(s_means, 0.25)),
+                            float(np.median(s_means)),
+                            float(np.quantile(s_means, 0.75)),
+                        ]
+                    pol_out[p] = {
+                        "pooled_bug_mean": {mk: float(np.mean([it[mk] for it in items])) for mk in METRIC_KEYS},
+                        "macro_5_projects": {mk: float(np.mean([by_proj[pid][mk] for pid in projects])) for mk in METRIC_KEYS},
+                        "lang_only": (
+                            {mk: float(np.mean([items[i][mk] for i in lang_idx])) for mk in METRIC_KEYS}
+                            if lang_idx else {}
+                        ),
+                        "non_lang": (
+                            {mk: float(np.mean([items[i][mk] for i in non_lang_idx])) for mk in METRIC_KEYS}
+                            if non_lang_idx else {}
+                        ),
+                        "per_project": by_proj,
+                        "seed_distribution_iqr": seed_iqrs,
+                        "q_latent_cov_by_tier": _aggregate_cov_counts(cov_counts_all[p]),
+                        "q_latent_cov_by_tier_per_project": {
+                            pid: _aggregate_cov_counts(cov_counts_by_proj[p][pid]) for pid in projects
+                        },
+                        "triage_quality": compute_triage_macro_metrics(triage_pairs_all[p]),
+                        "triage_quality_per_project": {
+                            pid: compute_triage_macro_metrics(triage_pairs_by_proj[p][pid]) for pid in projects
+                        },
+                    }
+
+                paired_holm_by_metric: dict[str, dict[str, object]] = {}
+                refs = [p for p in CAPPED_POLICIES if p != "P4_selective_rerun_calibrated"]
+                for mk in PAIRED_METRIC_FAMILIES:
+                    family: dict[str, Any] = {}
+                    raw_ps: list[float | None] = []
+                    for rname in refs:
+                        st = paired_policy_summary(
+                            [it[mk] for it in per_bug_seed_means["P4_selective_rerun_calibrated"]],
+                            [it[mk] for it in per_bug_seed_means[rname]],
+                            n_boot=n_boot,
+                            seed=seeds[0],
+                        )
+                        family[f"P4_vs_{rname}"] = st
+                        raw_ps.append(st["wilcoxon_p"])  # type: ignore[arg-type]
+                    for rname, ap in zip(refs, adjust_family_p_values(raw_ps)):
+                        family[f"P4_vs_{rname}"]["wilcoxon_p_holm"] = ap
+                    paired_holm_by_metric[mk] = family
+
+                sc_res["budgets"][bkey] = {
+                    "policies": pol_out,
+                    "paired_p4_holm_by_metric": paired_holm_by_metric,
+                }
+
+        # Uncapped P3 reference runs (reported separately, never mixed into capped budget tables!)
+        for pb in primary_budgets:
+            pb_key = f"primary_{int(round(pb*100))}"
+            ref_out: dict[str, object] = {}
+            for uref in uncapped_refs:
+                rname = str(uref["name"])
+                k_val = int(uref["k_max_reruns"])
+                pcfg = _policy_cfg_for(rname, 0.0, 0.0, fixed, k_override=k_val, uncapped=True)
+                items = []
+                pairs_all: list[tuple[str, str, float]] = []
+                for b in bugs:
+                    seed_ms = []
+                    for s, ep in zip(seeds, ep_map[(b.project, b.bug_id)]):
+                        m = evaluate_episode_policy(
+                            b, ep, pcfg, pb, 0.0,
+                            prior_strength_kappa=float(fixed["prior_strength_kappa"]),
+                            recency_decay=float(fixed["recency_decay"]),
+                            global_prior_flaky_rate=float(fixed["global_prior_flaky_rate"]),
+                            ci_level=ci_level,
+                            seed=s,
+                        )
+                        seed_ms.append(m)
+                        pairs_all.extend(m["triage_pairs"])  # type: ignore[arg-type]
+                    items.append({mk: float(np.mean([sm[mk] for sm in seed_ms])) for mk in METRIC_KEYS})
+                ref_out[rname] = {
+                    "uncapped_reference": True,
+                    "k_max_reruns": k_val,
+                    "pooled_bug_mean": {mk: float(np.mean([it[mk] for it in items])) for mk in METRIC_KEYS},
+                    "per_project": {
+                        pid: {mk: float(np.mean([items[i][mk] for i, b in enumerate(bugs) if b.project == pid])) for mk in METRIC_KEYS}
+                        for pid in projects
+                    },
+                    "triage_quality": compute_triage_macro_metrics(pairs_all),
+                }
+            sc_res["uncapped_references"][pb_key] = ref_out
+
+        out_scenarios[sc] = sc_res
+
+    # Sensitivity sweeps (executed explicitly when enabled in YAML)
+    sweep_cfg = cfg.get("sensitivity_sweeps", {})
+    sweeps_out: dict[str, Any] = {
+        "executed": False,
+        "reason_if_skipped": None,
+        "notes": (
+            "Holds LOPO thresholds tuned at fixed reference config (kappa=5.0, decay=1.0) "
+            "while sweeping estimator (prior_strength_kappa, recency_decay) on target scenarios."
+        ),
+        "results": {},
+    }
+    if sweep_cfg.get("enabled", False):
+        sweeps_out["executed"] = True
+        sw_pb = float(sweep_cfg["budget"]["primary_budget"])
+        sw_rb = float(sweep_cfg["budget"]["rerun_budget_cap"])
+        kappas = [float(k) for k in sweep_cfg["prior_strength_kappa"]]
+        decays = [float(d) for d in sweep_cfg["recency_decay"]]
+        for sc in sweep_cfg["scenarios"]:
+            if sc not in out_scenarios:
+                raise ValueError(f"Sensitivity sweep scenario '{sc}' must be present in cfg['scenarios']")
+            ep_map_sw = {
+                (b.project, b.bug_id): [
+                    simulate_bug_episode(
+                        b, sc, emp_rates, seed=s + b.bug_id * 100,
+                        n_prior_builds=n_prior_builds, intermittent_regression_prob=intermittent_prob,
+                    )
+                    for s in seeds
+                ]
+                for b in bugs
+            }
+            sc_sw: dict[str, object] = {}
+            for kappa in kappas:
+                for decay in decays:
+                    skey = f"kappa_{kappa}_decay_{decay}"
+                    lopo_p4_sw = out_scenarios[sc]["lopo_thresholds_p4_by_project"]  # type: ignore[index]
+                    items = []
+                    covs = []
+                    for b in bugs:
+                        p_thr, u_thr = lopo_p4_sw[b.project]
+                        pcfg = _policy_cfg_for("P4_selective_rerun_calibrated", p_thr, u_thr, fixed)
+                        seed_ms = []
+                        for s, ep in zip(seeds, ep_map_sw[(b.project, b.bug_id)]):
+                            m = evaluate_episode_policy(
+                                b, ep, pcfg, sw_pb, sw_rb,
+                                prior_strength_kappa=kappa,
+                                recency_decay=decay,
+                                global_prior_flaky_rate=float(fixed["global_prior_flaky_rate"]),
+                                ci_level=ci_level,
                                 seed=s,
                             )
                             seed_ms.append(m)
-                            per_seed_means[p][s].append(float(m["wasted_flaky_alerts"]))
-                            triage_pairs_all[p].extend(m["triage_pairs"])  # type: ignore[arg-type]
-                        per_bug_seed_means[p].append({mk: float(np.mean([sm[mk] for sm in seed_ms])) for mk in metric_keys})
-
-                pol_out: dict[str, object] = {}
-                for p in policies:
-                    items = per_bug_seed_means[p]
-                    by_proj = {
-                        pid: {mk: float(np.mean([items[i][mk] for i, b in enumerate(bugs) if b.project == pid])) for mk in metric_keys}
-                        for pid in projects
+                            covs.append(m["q_latent_cov_counts"])  # type: ignore[arg-type]
+                        items.append({mk: float(np.mean([sm[mk] for sm in seed_ms])) for mk in METRIC_KEYS})
+                    sc_sw[skey] = {
+                        "prior_strength_kappa": kappa,
+                        "recency_decay": decay,
+                        "pooled_bug_mean": {mk: float(np.mean([it[mk] for it in items])) for mk in METRIC_KEYS},
+                        "q_latent_cov_by_tier": _aggregate_cov_counts(covs),
                     }
-                    seed_wf = [float(np.mean(per_seed_means[p][s])) for s in seeds]
-                    pol_out[p] = {
-                        "pooled_bug_mean": {mk: float(np.mean([it[mk] for it in items])) for mk in metric_keys},
-                        "macro_5_projects": {mk: float(np.mean([by_proj[pid][mk] for pid in projects])) for mk in metric_keys},
-                        "per_project": by_proj,
-                        "seed_wasted_flaky_iqr": [float(np.quantile(seed_wf, 0.25)), float(np.median(seed_wf)), float(np.quantile(seed_wf, 0.75))],
-                        "triage_quality": compute_triage_macro_metrics(triage_pairs_all[p]),
-                    }
-                # Paired Holm comparisons for P4 vs P0/P1/P2/P3 on WastedFlaky & FalseSuppression
-                paired_wf = {}
-                raw_ps = []
-                refs = ["P0_ordinary_no_reliability", "P1_punitive_iq_no_rerun", "P2_nonpunitive_flag_no_rerun", "P3_rerun_all_capped"]
-                for rname in refs:
-                    st = paired_policy_summary(
-                        [it["wasted_flaky_alerts"] for it in per_bug_seed_means["P4_selective_rerun_calibrated"]],
-                        [it["wasted_flaky_alerts"] for it in per_bug_seed_means[rname]],
-                        n_boot=int(cfg["n_bootstrap"]),
-                        seed=seeds[0],
-                    )
-                    paired_wf[f"P4_vs_{rname}"] = st
-                    raw_ps.append(st["wilcoxon_p"])  # type: ignore[arg-type]
-                for rname, ap in zip(refs, adjust_family_p_values(raw_ps)):
-                    paired_wf[f"P4_vs_{rname}"]["wilcoxon_p_holm"] = ap
-                sc_res["budgets"][bkey] = {"policies": pol_out, "paired_wasted_flaky_holm": paired_wf}
-        out_scenarios[sc] = sc_res
+            sweeps_out["results"][sc] = sc_sw
+    else:
+        sweeps_out["reason_if_skipped"] = "disabled_in_yaml"
 
-    out_path = REPO_ROOT / "experiments" / "results" / "exp_f_001_results.json"
-    out_path.write_text(
-        json.dumps(
-            {
-                "experiment_id": "EXP-F-001",
-                "is_simulated": True,
-                "statistical_independence_note": cfg["statistical_independence_note"],
-                "config": cfg,
-                "scenarios": out_scenarios,
-            },
-            indent=2,
-        ),
-        encoding="utf-8",
+    return {
+        "experiment_id": str(cfg["experiment_id"]),
+        "is_simulated": True,
+        "metadata": {
+            "git_sha": _git_sha(),
+            "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+            "datasets": dict(dataset_metadata),
+            "n_bugs": len(bugs),
+            "n_projects": len(projects),
+            "projects": projects,
+            "project_bug_counts": project_bug_counts,
+            "n_scenario_entries": len(cfg["scenarios"]),
+            "n_scenario_families": len(SCENARIO_FAMILIES),
+            "lopo_tuning_budget": {"primary_budget": tune_pb, "rerun_budget_cap": tune_rb},
+            "p5_shares_p4_thresholds": not p5_separate,
+            "ci_level": ci_level,
+        },
+        "statistical_independence_note": cfg["statistical_independence_note"],
+        "config": dict(cfg),
+        "scenarios": out_scenarios,
+        "sensitivity_sweeps": sweeps_out,
+    }
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="EXP-F-001 runner (requires explicit execution flag).")
+    parser.add_argument(
+        "--approved-full-run",
+        action="store_true",
+        help="Explicit safeguard preventing accidental execution before protocol approval.",
     )
-    print(f"Saved EXP-F-001 results -> {out_path}")
+    parser.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="Explicitly allow replacing an existing output file.",
+    )
+    parser.add_argument(
+        "--config",
+        type=Path,
+        default=REPO_ROOT / "experiments" / "configurations" / "exp_f_001.yaml",
+        help="Path to YAML experiment configuration.",
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=REPO_ROOT / "experiments" / "results" / "exp_f_001_results.json",
+        help="Output JSON path.",
+    )
+    args = parser.parse_args(argv)
+    if not args.approved_full_run:
+        print("Safeguard: EXP-F-001 execution is gated. Pass --approved-full-run only after review approval.")
+        return 2
+
+    if args.output.exists() and not args.overwrite:
+        print(f"Refusing to overwrite existing output without --overwrite: {args.output}")
+        return 1
+
+    cfg = yaml.safe_load(args.config.read_text(encoding="utf-8"))
+    bugs, d4j_parquet = _load_bugs()
+    ff_dir = resolve_flakeflagger_dir()
+    ff_csv = ff_dir / "test_results.csv"
+    ff = load_flakeflagger_dataset(feature_set="full", include_empirical_rates=True)
+    flaky_rows = ff.dataframe[ff.dataframe["flaky"] == 1]
+    emp_rates = 1.0 - flaky_rows["empirical_pass_rate"].dropna().to_numpy(dtype=float)
+    emp_rates = emp_rates[emp_rates > 0.0]
+
+    ds_meta = {
+        "defects4j_candidates_path": str(d4j_parquet),
+        "defects4j_candidates_sha256": _sha256_file(d4j_parquet),
+        "flakeflagger_test_results_path": str(ff_csv),
+        "flakeflagger_test_results_sha256": _sha256_file(ff_csv),
+    }
+    payload = run_experiment(cfg, bugs, emp_rates, ds_meta)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    print(f"Saved EXP-F-001 results -> {args.output}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
