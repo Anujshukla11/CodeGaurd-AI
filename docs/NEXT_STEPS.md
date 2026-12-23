@@ -1,16 +1,12 @@
 # Next Steps
 
-## `T-020` Completed (`D-010 Option 2` Approved) — Paused For Next-Phase Review
+## `T-021` Completed Locally (NOT Pushed) — Paused For Evidence Review
 
-1. **Primary Next Step — `T-021` (`EXP-P-003` & `EXP-R-003`):**
-   - Run hop-limit sweep (`max_hops=1, 2, 3, 4`) reporting trigger recall, non-trigger noise, and candidate-set size.
-   - Evaluate Stage-1 provenance-aware selection + Stage-2 diversity-aware selection vs flat baselines (`relevance_only`, `dampened_joint`, `pointwise_hist_gbdt`) under equal execution budgets.
-   - Test tiered/secondary coverage fusion across all 5 projects (preserving the negative `Cli` case).
-   - Always report 5-project macro averages, `Lang` vs non-`Lang`, and random-tie vs duration-tie sensitivity.
-   - Evaluate architectural metrics (`Ca`, `Ce`, Instability, centrality, `call_cohesion_proxy`) inside `R(c)` (`EXP-R-003`, `RQ5`).
-2. **Parallel / Follow-On Research Tasks:**
-   - **`T-019` (`EXP-Q-002` + `docs/ML_METHODOLOGY.md`)**: cold-start + sequential Beta-Binomial live CI updater.
-   - **`T-023` (`EXP-F-001`, `H4`)**: non-punitive flaky-candidate flagging + selective rerun triage vs punitive `I*Q` demotion.
-3. **Optional Time-Boxed Investigation — `T-033` (`EXP-CI-001`, Colab-Only):**
-   - Inspect `RTPTorrent` (`CC-BY-4.0`, `~5.0 GB` zip on Zenodo — do **not** download locally with `4.57 GB` free on `C:`) on 3–5 Java repos for feasibility; stop cleanly if inadequate.
-4. **Deferred Until After `T-021` Review:** `T-022` (`change_planner/`), `T-024` (`backend/`), `T-025` (`frontend/`), `T-026` (`github_action/`).
+1. **Review `T-021` Results ([EVALUATION_RESULTS.md](EVALUATION_RESULTS.md), [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md)):**
+   - Decide whether to push local `T-021` commits to `origin/main`.
+   - Note the empirical lessons before locking ranking defaults: `syntax_h2` cuts non-trigger noise (`55.2% → 23.4%` at `93.4%` recall), `tiered_cov_after_mirror` fixes the `max`-fusion `APFDc` drop (`p_holm=6.0e-5`), **but** `method-name overlap` (`flat_dampened_v21`) still leads `R@10%` on `Cli` (`0.343 vs 0.197`) because of `237` fan-in non-triggers at `dist=1`; `diverse_stage1_pool` trades `APFDc` for `CompCov@10%`; and `EXP-R-003` shows `A4-F2` CIs all cross 0 (centrality+complexity+cohesion help vs `F0`, raw `Ca/Ce` hurt cross-project).
+2. **Recommended Next Research Steps (Pending Approval):**
+   - **`T-019` (`EXP-Q-002` + `docs/ML_METHODOLOGY.md`)**: cold-start + sequential Beta-Binomial CI updater.
+   - **`T-023` (`EXP-F-001`, `H4`)**: non-punitive flaky-candidate flagging + selective rerun triage vs blind `I*Q` demotion.
+   - **Optional Colab `T-033` (`EXP-CI-001`):** time-boxed `RTPTorrent` feasibility check (Colab-only).
+   - **Product track after research review:** `T-022` (`change_planner/`), using `syntax_direct` provenance & `diverse_within_tier` safely without overclaiming `R(c)` arch lift.

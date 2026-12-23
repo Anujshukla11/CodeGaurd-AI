@@ -267,3 +267,65 @@
   & "$env:LOCALAPPDATA\codeguard-ai\venv\Scripts\python.exe" -u scripts/build_candidates_v2.py
   & "$env:LOCALAPPDATA\codeguard-ai\venv\Scripts\python.exe" -u scripts/run_exp_p_002.py
   ```
+
+---
+
+### EXP-P-003: Two-Stage Provenance-Aware Selection, Diversity & Tiered Coverage Fusion (`T-021`)
+- **Date:** 2026-12-23
+- **Preservation Note (`D-008`):** `EXP-P-001`, `EXP-P-002`, and `EXP-P-SIM-002` remain untouched.
+- **Dataset & Sample Sizes:** `prioritization_candidates_v3.parquet` (`10,567` pairs, `141` pre-existing-trigger bugs: `Lang=60`, non-`Lang=81` [`Cli=29, Time=19, Codec=18, Csv=15`]; multi-method `>1`: `39` [`Cli=10, Codec=5, Csv=2, Lang=14, Time=8`]; multi-class `>1`: `13` [`Cli=5, Codec=4, Csv=1, Lang=0, Time=3` — exploratory / low power]). Extracted strictly from pre-fix `bug_sha` with receiver mapping (`v2.1`: trigger `static>0` `97.0%`, non-trigger `55.2% → 53.8%`) and `< buggy_ts` separate `co_change` (`34.9%` triggers vs `2.2%` non-triggers). Zero silent discards (fallback tier preserves every test).
+- **Stage-1 Hop Sweep (`1..4`, `166` pre-existing triggers / `10,401` non-triggers):**
+  - `h=1 syntax_only`: Rec `0.765` (`rescued=39`), Noise `0.109`, Prec `0.112`, Size `16.2%` (`21.4%` cost).
+  - `h=1 +inferred`: Rec `0.837` (`27`), Noise `0.171`, Prec `0.081`, Size `23.1%` (`27.1%` cost).
+  - `h=2 syntax_only`: Rec **`0.934`** (`11`), Noise **`0.234`**, Prec `0.067`, Size `30.2%` (`37.2%` cost).
+  - `h=2 +inferred`: Rec `0.970` (`5`), Noise `0.353`, Prec `0.047`, Size `42.5%` (`50.0%` cost); `+cochange`: Rec `0.976` (`4`, `+1`), Noise `0.356`.
+  - `h=3 +inferred`: Rec `0.988` (`2`), Noise `0.440`, Size `50.7%` (`59.5%` cost).
+  - `h=4 +inferred`: Rec `0.988` (`2`), Noise `0.488`, Size `54.3%` (`62.4%` cost).
+- **Headline Ranking Comparison (`R@10%`, `APFDc`, `CompCov@10%`, `Cli`, `Macro5`, `non-Lang`, `MM39`, `MC13`):**
+  - `flat_random`: P=`0.192`, M5=`0.180`, Lang=`0.260`, nonL=`0.142`, APFDc=`0.5169`, CC10=`0.449`, Cli=`0.062`.
+  - `flat_relevance_v21_random_tie`: P=`0.679`, M5=`0.625`, Lang=`0.865`, nonL=`0.541`, APFDc=`0.8645`, CC10=`0.642`, Cli=`0.391`, MM=`0.642`, MC=`0.327`.
+  - `flat_relevance_v21_dur_tie`: P=`0.707`, M5=`0.656`, Lang=`0.908`, nonL=`0.557`, APFDc=`0.8773`, CC10=`0.676`, Cli=`0.343`, MM=`0.683`, MC=`0.358`.
+  - `flat_dampened_v21_dur_tie`: P=**`0.721`**, M5=**`0.673`**, Lang=**`0.925`**, nonL=**`0.570`**, APFDc=**`0.8860`**, CC10=`0.723`, Cli=`0.343`, MM=`0.683`, MC=`0.358`.
+  - `two_stage_h2_ordinary_random_tie`: P=`0.665`, M5=`0.596`, Lang=`0.900`, nonL=`0.490`, APFDc=`0.8547`, CC10=`0.654`, Cli=`0.234`, MM=`0.588`, MC=`0.278`.
+  - `two_stage_h2_ordinary_dur_tie`: P=`0.698`, M5=`0.655`, Lang=`0.917`, nonL=`0.536`, APFDc=`0.8727`, CC10=`0.724`, Cli=`0.197`, MM=`0.651`, MC=`0.454`.
+  - `two_stage_h2_diverse_tier_dur_tie`: P=`0.705`, M5=`0.665`, Lang=`0.917`, nonL=`0.549`, APFDc=`0.8708`, CC10=`0.738`, Cli=`0.205`, MM=`0.678`, MC=`0.381`.
+  - `two_stage_h2_diverse_pool_dur_tie`: P=`0.670`, M5=`0.622`, Lang=`0.900`, nonL=`0.499`, APFDc=`0.8526`, CC10=**`0.788`**, Cli=`0.172`, MM=`0.626`, MC=`0.338`.
+  - `two_stage_h2_plus_cochange_dur_tie`: P=`0.698`, M5=`0.655`, APFDc=`0.8732`, CC10=`0.724`, Cli=`0.197`.
+  - `flat_cov_only_dur_tie`: P=`0.673`, M5=`0.626`, APFDc=`0.8736`, Cli=`0.155`.
+  - `deprecated_max_fusion_ref_dur_tie` *(read-only ref)*: P=`0.666`, M5=`0.615`, APFDc=`0.8727`, Cli=`0.155`.
+  - `tiered_cov_after_mirror_h2_dur_tie`: P=`0.698`, M5=`0.655`, APFDc=`0.8743`, CC10=`0.724`, Cli=`0.197`.
+- **Key Paired Holm Stats (`n=141` bug resamples; does not capture 5-repo variance):**
+  - `two_stage_h2_ordinary_dur` vs `flat_relevance_v21_dur`: `R@10%` `Δ=-0.0089` (`p_holm=1.0`, n.s.); `APFDc` `Δ=-0.0046` (`p_holm=1.0`, n.s.); **`CompCov@10%` `Δ=+0.0484` (`CI [+0.0178,+0.0823]`, `r=+0.556`, `p_holm=0.0102`)**.
+  - `diverse_pool_dur` vs `ordinary_dur`: `APFDc` **`Δ=-0.0200`** (`p_holm=2.02e-5`); `CompCov@10%` **`Δ=+0.0637`** (`p_holm=8.54e-4`). (`diverse_pool_rand`: `APFDc Δ=-0.0191`, `p_holm=7.50e-8`; `CompCov@10% Δ=+0.0930`, `p_holm=9.00e-7`.)
+  - `diverse_tier_dur` vs `ordinary_dur`: all n.s. (`R@10% +0.0074`, `p_holm=1.0`; `CompCov@10% +0.0136`, `p_holm=0.29`).
+  - `tiered_cov_after_mirror_h2_dur` vs `deprecated_max_fusion_ref_dur`: `R@10% Δ=+0.0319` (`p_holm=0.955`, n.s.); **`APFDc` `r=+0.512`, `p_holm=6.03e-5`**.
+  - **Root cause of `Cli` drop (`0.343 → 0.197`):** `Cli` has `237` non-triggers at `dist_syntax_only=1` (vs `75` at `static_relevance_v21 >= 0.80`) and only `1` `direct_method_syntax_hit` (`16` inferred method calls).
+- **Artifact:** `experiments/configurations/exp_p_003.yaml`, `scripts/run_exp_p_003.py`, `experiments/results/exp_p_003_results.json`.
+
+---
+
+### EXP-R-003: Strictly Pre-Commit Architecture-Metric Ablation for `R(c)` (`T-021`, `RQ5`)
+- **Date:** 2026-12-23
+- **Preservation Note (`D-008`):** `EXP-R-001` and `EXP-R-002` remain untouched.
+- **Dataset & Leakage Check:** `szz_commits_v2.parquet` (`1,132` non-empty commits, `199` buggy = `17.58%` sampled vs `~0.9%–1.8%` natural rates) + `szz_v2_arch_features.parquet` mined strictly from **`commit.parents[0]`** (`parent_ts_le_commit=1132/1132`, `658` commits matched pre-commit prod classes; `474` `NaN` handled via fold median + missingness indicator). Latency-safe `prior_buggy_file_commits` gated on `earliest_fixed_ts < committed_ts`.
+- **Correlational Spearman Diagnostics (NOT Causal):** `total_churn +0.4623`, `arch_matched_prod_classes +0.3091` (`rho(churn)=+0.3312`), `arch_max_complexity +0.1751`, `arch_mean_complexity +0.1657`, `arch_max_pagerank +0.1531`, `arch_max_instability +0.1118`, `arch_max_betweenness +0.0996`, `arch_max_ca -0.0036 (p=0.93)`, `arch_max_ce +0.0401 (p=0.30)`.
+- **Ablation Summary (`all_commits` `n=1,132`, `no_bulk` `n=1,052`; `RF balanced+sigmoid` shown; full `LogReg`/`HistGBDT`/fold tables in JSON):**
+
+| Feature Set | All `PoolPR` (`ΔF0` CI) | All `CP-FoldPR` (`Cli/Cod/Csv/Lan/Tim`) | All `PP-PR` | `no_bulk` `PoolPR` (`ΔF0` CI) | `no_bulk` `CP-FoldPR` |
+|---|---|---|---|---|---|
+| `B0_churn_only` (`churn_heuristic`) | 0.2989 (`--`) | 0.5279 (`0.561/0.645/0.471/0.588/0.375`) | 0.230 | 0.1819 (`--`) | 0.4270 |
+| `F0_diff_only` | 0.3115 (`--`) | 0.6993 (`0.806/0.756/0.599/0.679/0.657`) | 0.326 | 0.3171 (`--`) | 0.5691 |
+| `F1_diff_plus_repo_history` | 0.3525 (`+0.041 [-0.02,+0.13]`) | **0.7276** (`0.811/0.801/0.625/0.684/0.717`) | 0.289 | 0.3882 (`+0.071 [-0.02,+0.18]`) | 0.6499 |
+| `F2_diff_plus_full_history` | 0.3705 (`+0.059 [-0.01,+0.15]`) | 0.7267 (`0.816/0.834/0.597/0.686/0.701`) | 0.261 | 0.4077 (`+0.091 [-0.03,+0.18]`) | **0.6670** |
+| `A0_arch_only` | 0.2389 (`-0.073 [-0.22,+0.12]`) | 0.3907 (`0.633/0.304/0.252/0.371/0.395`) | 0.216 | 0.3372 (`+0.020 [-0.21,+0.23]`) | 0.3935 |
+| `A1_diff_plus_coupling` | 0.3320 (`+0.020 [-0.03,+0.08]`) | 0.6527 (`0.794/0.678/0.591/0.648/0.553`) | 0.365 | 0.3673 (`+0.050 [-0.02,+0.11]`) | 0.5282 |
+| `A2_diff_plus_cent_cc_coh` | 0.3784 (**`+0.067 [+0.01,+0.13]`**) | 0.7271 (`0.833/0.835/0.583/0.694/0.690`) | 0.344 | 0.4207 (**`+0.104 [+0.00,+0.20]`**) | 0.6434 |
+| `A3_diff_plus_all_arch` | 0.3794 (`+0.068 [-0.00,+0.15]`) | 0.7132 (`0.829/0.804/0.557/0.682/0.693`) | **0.403** | 0.4173 (`+0.100 [-0.01,+0.23]`) | 0.6102 |
+| `A4_full_history_plus_all_arch` | **0.4233** (**`+0.112 [+0.03,+0.23]`**) | 0.7141 (`0.828/0.814/0.568/0.682/0.679`) | 0.362 | **0.4471** (`+0.130 [-0.01,+0.24]`) | 0.6537 |
+
+- **Direct `A4 - F2` Paired Bootstrap Delta 95% CIs (ALL cross 0 — strictly inconclusive beyond `F2`):**
+  - `all_commits` `RF`: Pooled `+0.0528 [-0.025, +0.133]`; Cross-proj pooled `-0.0224 [-0.065, +0.022]`.
+  - `all_commits` `HistGBDT`: Pooled `+0.0571 [-0.017, +0.154]`; Cross-proj pooled `+0.0018 [-0.036, +0.039]`.
+  - `no_bulk` `RF`: Pooled `+0.0394 [-0.071, +0.146]`; Cross-proj pooled `-0.0415 [-0.087, +0.018]`.
+  - `no_bulk` `HistGBDT`: Pooled `+0.0108 [-0.104, +0.118]`; Cross-proj pooled `-0.0292 [-0.074, +0.020]`.
+- **Artifact:** `experiments/configurations/exp_r_003.yaml`, `scripts/run_exp_r_003.py`, `experiments/results/exp_r_003_results.json`.

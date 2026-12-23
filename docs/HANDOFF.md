@@ -14,17 +14,17 @@
   - `pyproject.toml`: added `architecture_intelligence/tests` to `testpaths`.
 
 ## 3. Current Task & Exact Status
-- **Status:** **`T-020` COMPLETED — Paused before `T-021` (`EXP-P-003`/`EXP-R-003`), `T-019`, `T-023` (`EXP-F-001`), and optional `T-033` (`EXP-CI-001`).** `T-022` (`change_planner/`) has NOT been started.
-- **Git Remote:** `https://github.com/Anujshukla11/CodeGaurd-AI` (`main`, tracking `origin/main`).
+- **Status:** **`T-021` (`EXP-P-003` & `EXP-R-003`) COMPLETED locally (NOT pushed)** — paused for evidence review before pushing `T-021` or starting `T-019`, `T-022`, `T-023`, or optional `T-033`.
+- **Git Remote:** `T-020` pushed cleanly (`origin/main` @ `9eefa68`); `T-021` commit stays local pending review.
 
 ## 4. Remaining Open Audit Issues (`docs/ISSUES.md`)
-- `ISS-001` (MITIGATED — residual `19.2x` churn confound documented), `ISS-006` (`4.57 GB` free disk — **never download `RTPTorrent`'s `~5.0 GB` zip locally**, Colab only; EOL-only diffs). `ISS-002`, `ISS-003`, `ISS-004`, `ISS-005` are **RESOLVED**.
+- `ISS-001` (MITIGATED — residual `19.2x` churn confound documented), `ISS-006` (tight `C:` disk; leftover `%TEMP%\cg_bare_*` cleaned; **never download `RTPTorrent`'s `~5.0 GB` zip locally**; EOL-only diffs). `ISS-002`, `ISS-003`, `ISS-004`, `ISS-005` are **RESOLVED**.
 
 ## 5. Verification & Test Results
-- Full test suite verified after `T-020`: **`45 passed in 11.97s`** (`0` failures, `0` skipped across all 5 test packages).
+- Full test suite verified after `T-021`: **`47 passed in 12.63s`** (`0` failures, `0` skipped across all 5 test packages).
 
 ## 6. Approved Architecture & Guardrails (Do Not Change Without Approval)
 - `D-005`–`D-010`: Deterministic core (`no LLM`), portable SQLite→PostgreSQL DAO, `plan-vs-diff` core, preserve preliminary runs, `RQ5` secondary, never force significance, two-stage + non-punitive flaky triage direction, configurable `max_hops` (default `2`), 3 strictly distinct risk scores, separate `co_change_graph`.
 
 ## 7. Recommended Next Action
-Proceed to **`T-021` (`EXP-P-003` & `EXP-R-003`)** using `architecture_intelligence/` (hop sweep `1/2/3/4`, two-stage + diversity vs flat baselines, tiered coverage fusion preserving negative `Cli`, macro + `Lang`/non-`Lang` + random/duration tie-breaks, architectural features in `R(c)`), optionally running the time-boxed **`T-033` (`EXP-CI-001` `RTPTorrent` feasibility check)** on Google Colab in parallel.
+Review `T-021` empirical findings (notably `syntax_h2` noise reduction `55.2%→23.4%`, `Cli` fan-in at `dist=1`, `diverse_pool` vs `diverse_tier`, `tiered_cov` fix over `max`-fusion, and `A4-F2` inconclusive CIs). Then proceed to **`T-019` (`EXP-Q-002` + `ML_METHODOLOGY.md`)** and **`T-023` (`EXP-F-001` non-punitive flaky triage)**, optionally piloting **`T-033` (`EXP-CI-001` `RTPTorrent` Colab feasibility)** before finalizing `T-022` (`change_planner/`).

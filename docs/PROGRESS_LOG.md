@@ -4,6 +4,18 @@ Chronological development history across meaningful work sessions.
 
 ---
 
+## Session 14 — 2026-12-23 (`T-021`: `EXP-P-003` & `EXP-R-003`)
+
+- **Objective:** Push approved `T-020` commits safely to `origin/main`, execute `EXP-P-003` (hops `1..4`, provenance-separated two-stage + diversity vs flat baselines, tiered coverage fusion, `Lang`/non-`Lang`, random vs duration ties, multi-method/multi-class subsets) and `EXP-R-003` (strictly pre-commit `commit.parents[0]` architecture-metric ablation), keeping `T-021` local until review.
+- **Work Completed:**
+  - Verified `origin/main...HEAD` (`0 2`) and pushed `T-020` (`c257963..9eefa68`).
+  - Built `prioritization_candidates_v3.parquet` (`10,567` pairs; `syntax_h2`: `93.4%` trigger recall vs `26.9%` non-trigger noise; `co_change`: `34.9%` vs `2.2%`) and `szz_v2_arch_features.parquet` (`1,132/1,132` `parent_ts_le_commit`, `658` matched prod classes) in one pass per repo with read-only-safe cleanup.
+  - Implemented `ml/test_ranking/two_stage.py` (+ `2` unit tests), ran `EXP-P-003` and `EXP-R-003`, preserved all prior artifacts untouched, and updated docs (`TASKS.md`, `TESTING.md`, `MODULE_STATUS.md`, `EXPERIMENT_LOG.md`, `EVALUATION_RESULTS.md`, `KNOWN_LIMITATIONS.md`, `PROJECT_STATUS.md`, `HANDOFF.md`, `NEXT_STEPS.md`, `CHANGELOG.md`, `IMPLEMENTATION_LOG.md`).
+- **Tests Performed:** `pytest -v` -> **`47 passed in 12.63s`** (`0` failures, `0` skipped).
+- **Next Actions:** Pause for review of `T-021` findings before pushing `T-021` or starting `T-019`, `T-023`, `T-022`, or optional Colab `T-033`.
+
+---
+
 ## Session 13 — 2026-12-23 (`D-010` Approved & `T-020` Completed)
 
 - **Objective:** Implement adjusted `T-020` (`D-010 Option 2` with qualifications): field-variable→type receiver mapping in `repository_analyzer/` plus lean `architecture_intelligence/` foundation with separated layers, configurable `max_hops`, prod-only metrics, and 3 distinct risk models.

@@ -2,6 +2,17 @@
 
 This document records verified engineering implementation work, tests run, and technical notes per module.
 
+## 2026-12-23 — `EXP-P-003` Two-Stage Selection & `EXP-R-003` Pre-Commit Arch Ablation (`T-021`)
+
+- **Added / Modified Files:**
+  - `ml/test_ranking/two_stage.py` & `ml/tests/test_two_stage_ranking.py` (`2` unit tests): `CandidateArchRecord`, `classify_stage1_tier` (non-discard fallback, separated `syntax_direct`/`inferred_heuristic`/`cochange_separate`/tiered coverage), `rank_two_stage` (`ordinary`, `dampened`, `diverse_within_tier`, `diverse_stage1_pool`), `affected_component_coverage_at_budget`.
+  - `scripts/{build_t021_arch_datasets.py, run_exp_p_003.py, run_exp_r_003.py}`.
+  - `experiments/configurations/{exp_p_003.yaml, exp_r_003.yaml}` & `experiments/results/{exp_p_003_results.json, exp_r_003_results.json}`.
+  - External datasets written (no prior files overwritten): `prioritization_candidates_v3.parquet` (`10,567` rows) & `szz_v2_arch_features.parquet` (`1,132` rows, `parent_ts_le_commit=1132/1132`, `658` matched pre-commit prod classes).
+- **Verification:** `pytest -v` -> **`47 passed in 12.63s`** (`0` failures, `0` skipped). `T-020` pushed cleanly to `origin/main` (`c257963..9eefa68`); **`T-021` kept local pending review.**
+
+---
+
 ## 2026-12-23 — Receiver Mapping & `architecture_intelligence/` Foundation (`T-020`)
 
 - **Added / Modified Files:**

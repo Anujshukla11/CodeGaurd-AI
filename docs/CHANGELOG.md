@@ -26,6 +26,7 @@ All notable changes to architecture, APIs, models, dependencies, data processing
 - Research reassessment report (`docs/RESEARCH_REASSESSMENT.md`, `T-018.1`) and approved Decision `D-010` Option 2 (with qualifications).
 - `repository_analyzer/` v2.1 (`T-020`): `field_type_map`, `this.<field>.m()`, bare `<field>.m()`, `super.m()`, and two-pass call resolution preventing false heuristic collisions.
 - `architecture_intelligence/` v1 (`T-020`, `D-005`, `D-010`): layered `ArchitectureGraph` (`class_graph`, overload-safe `method_call_graph`, `package_graph`, `test_to_prod_edges`, separate `< cutoff_ts` `co_change_graph`), prod-only `ComponentMetrics` (`Ca`, `Ce`, `Instability`, `PageRank`, `Betweenness`, `call_cohesion_proxy`), configurable-hop `analyze_change_impact` (default `max_hops=2`), and 3 strictly distinct risk dataclasses (`ComponentRisk`, `ChangeRisk`, `PropagationRisk`).
+- `T-021` (`EXP-P-003` & `EXP-R-003`): `ml/test_ranking/two_stage.py` (+ 2 unit tests), `scripts/{build_t021_arch_datasets.py, run_exp_p_003.py, run_exp_r_003.py}`, `experiments/configurations/{exp_p_003.yaml, exp_r_003.yaml}`, and verified result JSONs (`exp_p_003_results.json`, `exp_r_003_results.json`); all prior artifacts preserved intact.
 
 ### Changed
 - Reconciled stale docs (`README.md`, `ROADMAP.md`, `SYSTEM_ARCHITECTURE.md`, `MILESTONES.md`, `TASKS.md`, `RISKS.md`, `ISSUES.md`, `PROJECT_STATUS.md`, `HANDOFF.md`) and marked `EXP-R-001` & `EXP-P-001` clearly as historical preliminary baselines (`D-008`).
