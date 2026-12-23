@@ -171,7 +171,8 @@
 
 ---
 **Implementation Status Summary:**
-- **Completed locally (unit-tested, awaiting review):** `ml/failure_analysis/triage.py`, `ml/explainability/evidence.py`, `benchmark/evaluation/exp_f_001_harness.py`, `experiments/configurations/exp_f_001.yaml`, gated `scripts/run_exp_f_001.py`, and `ml/tests/test_failure_analysis_and_exp_f_001.py`.
+- **Completed locally (unit-tested, awaiting review):** `ml/failure_analysis/triage.py`, `ml/explainability/evidence.py`, `benchmark/evaluation/exp_f_001_harness.py` (with isolated `EvalCache`), `ml/test_reliability/sequential.py` (`scipy.special.betaincinv` exact replacement + `clone()`), `experiments/configurations/exp_f_001.yaml`, gated restart-safe `scripts/run_exp_f_001.py` (atomic temp-file + `os.replace`, per-scenario checkpoints, `--resume` compatibility fingerprint), and `ml/tests/test_failure_analysis_and_exp_f_001.py` + `ml/tests/test_sequential_reliability.py`.
+- **Restart/recovery boundary:** Completed scenarios (`scenario_<name>.json`) and completed `sensitivity_sweeps.json` are recoverable via `--resume`; an interrupted *in-progress* scenario restarts cleanly from scratch so partial mid-scenario work cannot be mistaken for complete results.
 - **Not yet executed:** Full `EXP-F-001` run (`--approved-full-run` remains gated pending approval).
 - **Deferred / on hold:** Real-world CI execution-history validation (`T-033` `RTPTorrent`), `Repository Data Engine` implementation, `T-022`, and UI/backend (`T-024`–`T-027`).
 

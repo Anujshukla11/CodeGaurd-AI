@@ -2,6 +2,17 @@
 
 This document records verified engineering implementation work, tests run, and technical notes per module.
 
+## 2026-12-23 — `T-023` Performance Optimization & Restart-Safety Patch (Local, Full Run Still Held)
+
+- **Modified Files (on top of pushed `0e8ee3b`; zero edits to `EXP-P/Q/R` artifacts or `run_exp_q_002.py`):**
+  - `ml/test_reliability/sequential.py`: Replaced scalar `scipy.stats.beta.ppf` with bit-identical `scipy.special.betaincinv` (`0/168` edge-case mismatches, `17.9×` faster standalone); added `clone()` and `posterior_key()`.
+  - `benchmark/evaluation/exp_f_001_harness.py`: Added non-global `EvalCache` caching immutable prior `ReliabilityEstimate` snapshots + cloned estimator prototypes, static coverer/duration metadata, ranked `ordered_tests` tuples, and unchanged post-build posteriors.
+  - `scripts/run_exp_f_001.py`: Added `_atomic_write_json` (temp file + `fsync` + `os.replace`), per-scenario checkpointing (`exp_f_001_ckpt_v1`), `--checkpoint-dir`, `--resume` with full config/dataset/Git-SHA/schema compatibility validation, refusal to clobber existing checkpoints on non-resume, and `"run_status": "complete"`.
+  - `ml/tests/test_sequential_reliability.py` (+1 test) & `ml/tests/test_failure_analysis_and_exp_f_001.py` (+2 tests).
+- **Verification:** `pytest -v` -> **`62 passed in 18.47s`**; exact JSON equivalence vs unoptimized `0e8ee3b` (`0` numerical/structural diffs; only 4 expected metadata/status fields); identical `10`-bug `S2` profile core dropped **`174.96s → 2.16s` (`80.8×`)**, full-run projection **`104.2 hr → ~1.25 hr`** (incl. `~99s` bootstrap). **Full `EXP-F-001` NOT launched.**
+
+---
+
 ## 2026-12-23 — `T-023` Audit Remediation (Local, Full Run Still Held)
 
 - **Remediated Files (on top of `9bda6ec`; zero edits to `sequential.py` or prior `EXP-P/Q/R` artifacts):**

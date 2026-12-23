@@ -4,6 +4,15 @@ Chronological development history across meaningful work sessions.
 
 ---
 
+## Session 19 — 2026-12-23 (`T-023` Performance & Restart-Safety Patch; `0e8ee3b` Pushed)
+
+- **Objective:** Implement exact `betaincinv` optimization, isolated `EvalCache`, and atomic per-scenario checkpoint/resume for `EXP-F-001` without changing math, seeds, or research design, and without launching the full run.
+- **Work Completed:** Verified `0e8ee3b` push (`0 0`), confirmed `0/168` bit mismatches (`beta.ppf` vs `betaincinv`), captured untouched `0e8ee3b` baseline subset, implemented `betaincinv` + `clone()`/`posterior_key()`, `EvalCache`, `_atomic_write_json`, `manifest.json` + per-scenario checkpointing/`--resume`, and `3` new regression tests.
+- **Tests Performed:** `pytest -v` -> **`62 passed in 18.47s`**; exact JSON equivalence (`0` numeric/structural diffs); identical `10`-bug `S2` profile **`174.96s → 2.16s`** (projected full run **`104.2 hr → ~1.25 hr`**, peak heap `47.90 MB`).
+- **Next Actions:** Commit locally (NOT pushed); await approval before pushing and launching full `EXP-F-001`.
+
+---
+
 ## Session 18 — 2026-12-23 (`T-023` Audit Remediation — Local, Full Run Held)
 
 - **Objective:** Resolve all confirmed findings from the `T-023` audit locally on top of `9bda6ec` without launching `EXP-F-001`, pushing commits, rewriting history, or editing prior `EXP-P/Q/R` artifacts.
