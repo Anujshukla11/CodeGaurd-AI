@@ -81,19 +81,30 @@ To handle cold-start vs. established CI tests honestly without giving brand-new 
 - **Online runtime variance:** Welford's algorithm tracks `(runtime_mean, runtime_std, runtime_cv)`, returning `None` for `std`/`cv` until `>= 2` executions exist. (Note: FlakeFlagger lacks per-run duration series, so variance features are ready for future live CI / `RTPTorrent` streams but inactive on FlakeFlagger.)
 
 ### 3.5 `EXP-Q-002` Verified Summary (`experiments/results/exp_q_002_results.json`)
-- **Track A (Real FlakeFlagger, `22,236` tests, `24` projects, strict 5-fold `GroupKFold`):**
-  - Best calibrated overall model: `full` `random_forest` (`balanced` + `sigmoid`) → `FoldPR=0.1359` (`3.36x` dummy `0.0405`), `FoldLL=0.1646` (vs `0.1773` dummy), `FoldBrier=0.0383` (vs `0.0394`), `FoldECE=0.0356`, `FoldAECE=0.0378` (vs `0.0477` dummy), `ProjBSS=+0.0434` (positive skill over training prior!).
-  - **Paired project-level significance (`n=24` projects, Holm-adjusted):**
-    - `full` `LogReg balanced`: `sigmoid` / `isotonic` strongly beat uncalibrated `none` (`Brier Δ=-0.2116`, `p_holm=0.0014`; `Adaptive ECE Δ=-0.3268`, `p_holm=0.0005`), recovering from severe balanced-weight distortion (`ProjBSS=-28.64`).
-    - `static_plus_churn` `HistGBDT` (`isotonic` vs `none`): `Brier r=-0.747`, `p_holm=0.0104`.
-    - **`full` `RF balanced` (`sigmoid` vs `none`):** lowered fold Brier (`0.0670 → 0.0383`) and AECE (`0.1222 → 0.0378`), **but project-level Holm tests across `n=24` repos did NOT reach significance** (`Brier p_holm=1.0`; `Adaptive ECE Δ=-0.0382`, `CI [-0.0839, +0.0040]`, `p_holm=0.451`).
-  - **Negative calibration findings (retained honestly):**
-    - 1-parameter `temperature` scaling failed on `class_weight="balanced"` (no intercept to undo balanced prior shift: `LogReg FoldLL=0.7440`, `RF FoldLL=0.2230`) and slightly degraded `HistGBDT cw=None` (`FoldBrier 0.0526 → 0.0541`).
-    - On `static_plus_churn`, `CalibratedClassifierCV(sigmoid)` hurt `RF balanced` `FoldPR` (`0.0836 → 0.0474`); `HistGBDT cw=None + isotonic` performed better (`FoldPR=0.1221`, `FoldLL=0.1733`).
-- **Track B (`[SIMULATED SEQUENTIAL]`, empirical rates from `test_results.csv`, `5` seeds):**
-  - **Prior strength matters sharply:** `kappa=5` outperformed `kappa=20` and `kappa=50` on flaky tests (`n=10`: `Brier=0.00115` vs `0.00425`/`0.00660`; `FlakyCov=0.895` vs `0.448`/`0.141` nominal `90%`). High `kappa` (`20–50`) produces overconfident priors under cross-project shift.
-  - **ML prior vs. global base-rate prior (honest verdict):** `cold_start_ml_prior` did **NOT** beat `global_train_base_rate` on `Brier` error (`kappa=5, n=10`: `0.00115` vs `0.00114`; `kappa=20, n=0`: `0.00948` vs `0.00935`), though it reduced `MAE` slightly (`0.0440` vs `0.0475` at `n=0`; `0.0148` vs `0.0161` at `n=10`, `kappa=5`) and reduced `flaky_false_confident` at `kappa=20, n=50` (`0.409` vs `0.575`).
-  - **Boundary-coverage caveat:** Two-sided equal-tailed Beta intervals `[q_lo, q_hi]` gave `ci_coverage_all = 0.01–0.03` because `96.35%` of tests sit exactly on `q_true = 1.0` outside open `(0, 1)` support. Downstream triage (`T-023`) should use **one-sided lower confidence bounds** `[q_lo, 1.0]` for boundary checks alongside flaky-only coverage diagnostics.
+
+> **Epistemic Tagging:** Track A metrics are **Empirically Measured** on FlakeFlagger (`22,236` tests, `24` projects, strict 5-fold `GroupKFold`). Track B metrics are **Simulated** (`[SIMULATED SEQUENTIAL]`) using FlakeFlagger's observed empirical pass/fail proportions as simulation parameters.
+
+- **Discrimination vs. Calibration Reported Separately (Track A):**
+  - *Best calibration overall (`full`, `23` features):* `random_forest` (`balanced` + `sigmoid`) → `FoldLL=0.1646` (dummy `0.1773`), `FoldBrier=0.0383` (dummy `0.0394`), `FoldECE=0.0356`, `FoldAECE=0.0378` (dummy `0.0477`), `ProjBSS=+0.0434`; *discrimination:* `FoldPR=0.1359` (`3.36x` dummy `0.0405`), `FoldROC=0.6693`.
+  - *Best `FoldPR` (`full`):* `random_forest` (`balanced` + `isotonic`) → `FoldPR=0.1430`, `FoldROC=0.6692`, `FoldLL=0.1685`, `FoldBrier=0.0387`, `ProjBSS=+0.0109`.
+  - **Calibration does NOT automatically improve discrimination (`PR-AUC`):** All paired project-level `PR-AUC` comparisons between calibrated and uncalibrated variants returned `p_holm=1.0` (n.s.).
+- **Paired project-level significance (`n=24` projects, Holm-adjusted):**
+  - `full` & `static_plus_churn` `LogReg balanced`: `sigmoid` and `isotonic` both significantly outperformed uncalibrated `none` on `Brier`, `LogLoss`, and `Adaptive ECE` (`p_holm ≤ 0.0042`), recovering from extreme balanced-weight distortion (`ProjBSS=-28.64` / `-33.11`).
+  - `static_plus_churn` `RF balanced`: `sigmoid`, `isotonic`, and `temperature` significantly improved `Adaptive ECE` vs `none` (`p_holm=0.0097 / 0.0102 / 0.0033`), though `Brier` and `LogLoss` did not pass Holm correction.
+  - `static_plus_churn` `HistGBDT` (`cw=None`, `isotonic` vs `none`): `Brier r=-0.747, p_holm=0.0104` (`FoldPR=0.1221`, `FoldLL=0.1733`).
+  - **`full` `RF balanced` (`sigmoid` vs `none`):** lowered fold Brier (`0.0670 → 0.0383`) and AECE (`0.1222 → 0.0378`), **but did NOT establish project-level superiority across `n=24` heterogeneous repos** (`Brier p_holm=1.0`; `LogLoss` n.s.; `AECE Δ=-0.0382`, `CI [-0.0839, +0.0040]`, `p_holm=0.451`).
+- **Negative & Context-Dependent Findings (Preserved Honestly):**
+  - 1-parameter `temperature` scaling failed on `class_weight="balanced"` (because it has no intercept offset to undo balanced prior shifting: `full LogReg FoldLL=0.7440`, `RF FoldLL=0.2230`) and slightly degraded `HistGBDT cw=None` (`full FoldBrier 0.0526 → 0.0541`). This does **not** imply temperature scaling is generally ineffective — it requires unbiased prior log-odds or an intercept term.
+  - On `static_plus_churn`, `CalibratedClassifierCV(sigmoid)` hurt `RF balanced` `FoldPR` (`0.0836 → 0.0474`) while `RF cw=None, none` reached `FoldPR=0.1352`, `FoldROC=0.7554`.
+- **Statistical Distinction — Four Concepts That Must Never Be Conflated (Track B Audit):**
+  1. **Observed empirical pass rate** (`NumPassingRuns / TotalRuns` in `test_results.csv`): a finite-sample observation. A test with `0` observed failures in `10,000` runs does **not** have proven underlying reliability `q = 1.0`. (`test_results.csv` also has `147` tests with `NumFailingRuns > 0` and `IsFlaky == 0`.)
+  2. **Underlying real-world test reliability:** unknown latent property of the test in its execution environment (time-varying, environment-dependent).
+  3. **Known latent reliability in controlled simulations:** a ground-truth Bernoulli parameter chosen inside a simulation. **`EXP-Q-002` Track B DID set `p_true = p_emp` from `test_results.csv` as its simulation parameter** — meaning whenever `NumFailingRuns == 0` (`25,790 / 26,765` rows in `test_results.csv`), the simulation injected an exact `q_true = 1.0`. That is a simulation artifact, **not** evidence about real-world reliability or a bug in `SequentialReliabilityEstimator`.
+  4. **Posterior credible interval coverage:** fraction of trials where an estimator's Beta credible interval contains the *known latent* parameter `q_latent`. Equal-tailed `[q_lo, q_hi]` Beta intervals have open support `(0, 1)`, so they mechanically exclude a point mass placed at `q_true = 1.0` (`ci_coverage_all = 0.01–0.03`). **We do NOT swap equal-tailed intervals for `[q_lo, 1.0]` and describe that as a "coverage correction."** For `T-023`, controlled simulations should evaluate coverage against known **interior** latent reliability values `q_latent ∈ (0, 1)`, while on real data the system reports posterior credible intervals strictly as **model uncertainty** without pretending the empirical pass rate is ground truth.
+- **Track B (`[SIMULATED SEQUENTIAL]`, `5` seeds) Key Findings:**
+  - `kappa=5` achieved lower Brier error and closer flaky-subset interval coverage (`n=10`: `Brier=0.00115`, `FlakyCov=0.895`) than overconfident `kappa=20` (`0.00425`, `0.448`) or `kappa=50` (`0.00660`, `0.141`).
+  - **`cold_start_ml_prior` did NOT beat `global_train_base_rate` on `Brier` error** at any tested `kappa` (`kappa=5, n=10`: `0.00115` vs `0.00114`; `kappa=20, n=0`: `0.00948` vs `0.00935`), though `MAE` was marginally lower (`0.0440` vs `0.0475` at `n=0`).
+  - **Existing `ml/test_reliability/sequential.py` Beta-Binomial implementation is verified exact and preserved unchanged.**
 
 ---
 

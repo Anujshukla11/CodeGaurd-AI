@@ -14,17 +14,17 @@
   - `pyproject.toml`: added `architecture_intelligence/tests` to `testpaths`.
 
 ## 3. Current Task & Exact Status
-- **Status:** **`T-019` (`EXP-Q-002` & `docs/ML_METHODOLOGY.md`) COMPLETED locally (NOT pushed)** — paused for calibration review before `T-023`. `T-022` and `T-033` remain on hold.
-- **Git Remote:** `T-021` pushed cleanly (`origin/main` @ `56c7159`); `d8b8fe6` (`T-021` clarifications) and `T-019` commits stay local pending review.
+- **Status:** **`T-019` audited & pushed (`origin/main` @ `57c82cb`)**; **`T-023` design ([EXP_F_001_DESIGN.md](EXP_F_001_DESIGN.md)) and [REPOSITORY_DATA_ENGINE_PROPOSAL.md](REPOSITORY_DATA_ENGINE_PROPOSAL.md) written locally (NOT pushed, awaiting approval).** `T-022`, `T-033`, and UI/backend remain on hold.
+- **Git Remote:** `origin/main` @ `57c82cb` (`d8b8fe6`, `c3fb543`, `57c82cb` pushed cleanly).
 
 ## 4. Remaining Open Audit Issues (`docs/ISSUES.md`)
-- `ISS-001` (MITIGATED — residual `19.2x` churn confound documented; `17.58%` sampled prev), `ISS-006` (`3.14 GB` free `C:` disk; **never download `RTPTorrent`'s `~5.0 GB` zip locally**; EOL-only diffs). `ISS-002`, `ISS-003`, `ISS-004`, `ISS-005` are **RESOLVED**.
+- `ISS-001` (MITIGATED — residual `19.2x` churn confound; `17.58%` sampled prev), `ISS-006` (`3.14 GB` free `C:` disk; **no local large repo/RTPTorrent downloads**; EOL-only diffs). `ISS-002`–`ISS-005` **RESOLVED**.
 
 ## 5. Verification & Test Results
-- Full test suite verified after `T-019`: **`49 passed in 14.36s`** (`0` failures, `0` skipped across all 5 test packages).
+- Full test suite verified on `57c82cb`: **`49 passed in 16.29s`** (`0` failures, `0` skipped across all 5 test packages).
 
 ## 6. Approved Architecture & Guardrails (Do Not Change Without Approval)
-- `D-005`–`D-010`: Deterministic core (`no LLM`), portable SQLite→PostgreSQL DAO, `plan-vs-diff` core, preserve preliminary runs, `RQ5` secondary, never force significance, flat relevance baseline preserved, architecture metrics excluded from primary `R(c)`, `kappa=5` weak prior preferred over `20–50`, one-sided lower bound `[q_lo, 1.0]` for boundary checks.
+- `D-005`–`D-010`: Deterministic core (`no LLM`), portable SQLite→PostgreSQL DAO, `plan-vs-diff` core, preserve prior runs, `RQ5` secondary, never force significance, flat relevance baseline preserved, architecture metrics excluded from primary `R(c)`, `SequentialReliabilityEstimator` preserved unchanged.
 
 ## 7. Recommended Next Action
-Review `T-019` findings ([ML_METHODOLOGY.md](ML_METHODOLOGY.md), `exp_q_002_results.json`), confirm whether to push `d8b8fe6` + `T-019`, and approve starting **`T-023` (`EXP-F-001` non-punitive flaky triage & selective reruns)** — keeping `T-022` and `T-033` on hold.
+Review & approve (1) **`EXP-F-001` design (`T-023`)** to unlock implementation of non-punitive flaky triage & selective reruns, and (2) **`REPOSITORY_DATA_ENGINE_PROPOSAL.md`** Phase 1 scope (static-only MVP, zero untrusted builds, Colab/external disk).

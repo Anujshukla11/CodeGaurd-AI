@@ -4,6 +4,18 @@ Chronological development history across meaningful work sessions.
 
 ---
 
+## Session 16 — 2026-12-23 (`T-019` Audit & Push; `EXP-F-001` Design & Data Engine Proposal)
+
+- **Objective:** Audit `d8b8fe6`, `c3fb543`, `57c82cb` and push strictly those 3 commits; reconcile `EXP-Q-002` tables & statistical coverage interpretation; deliver `EXP-F-001` design (`T-023`) and `Repository Data Engine` architectural proposal without implementing unapproved work.
+- **Work Completed:**
+  - Audited tracked files, diff, `exp_q_002_results.json` (all `48` Track A runs), `test_results.csv` (`25,790` zero-fail, `147` `NumFailingRuns>0 & IsFlaky==0`), remote safety (`0 3`), and full suite (`49 passed in 16.29s`).
+  - Pushed ONLY `d8b8fe6`, `c3fb543`, `57c82cb` (`origin/main` `56c7159..57c82cb`).
+  - Reconciled `ML_METHODOLOGY.md`, `EXPERIMENT_LOG.md` (full `full` + `static_plus_churn` tables incl. `LogReg isotonic` & `HistGBDT isotonic`), `EVALUATION_RESULTS.md`, and `KNOWN_LIMITATIONS.md` (4-way reliability/coverage distinction; `SequentialReliabilityEstimator` preserved unchanged).
+  - Authored `docs/EXP_F_001_DESIGN.md` (`T-023` design only) and `docs/REPOSITORY_DATA_ENGINE_PROPOSAL.md` (with verified repo licenses/build systems & GitHub API limits; zero downloads, zero deps, zero code).
+- **Next Actions:** Commit new audit/design/proposal docs locally (NOT pushed); await approval for `T-023` implementation and Repository Data Engine Phase 1.
+
+---
+
 ## Session 15 — 2026-12-23 (`T-021` Clarifications + Push & `T-019` Completed Locally)
 
 - **Objective:** Push authorized `T-021` commits (`4840731`, `56c7159`), document all 5 `T-021` clarifications (`MM44→MM39`, `APFDc` effect distribution, architecture metrics excluded from primary `R(c)`, separated capability claims, SZZ/churn caveats), then complete `T-019` (`EXP-Q-002` + `docs/ML_METHODOLOGY.md`) locally while keeping `T-023`, `T-022`, and `T-033` on hold.

@@ -340,20 +340,44 @@
 - **Date:** 2026-12-23
 - **Preservation Note (`D-008`):** `EXP-Q-001` (`exp_q_001_results.json`) remains untouched.
 - **Dataset & Config:** `experiments/configurations/exp_q_002.yaml`, `FlakeFlagger` (`22,236` tests matched 1:1 with `test_results.csv`, `24` projects, `811` flaky = `3.65%`, project skew `0.00%` `jimfs` to `62.03%` `alluxio`). Strict 5-fold `GroupKFold` (`n_splits=5`, `seed=42`, `n_bootstrap=2000`, resampling unit = **`project`, `n=24`**).
-- **Track A Headline (`full`, `23` features; `static` & `static_plus_churn` in JSON):**
-  - `dummy_prior`: `FoldPR=0.0405`, `FoldLL=0.1773`, `FoldBrier=0.0394`, `FoldECE=0.0326`, `FoldAECE=0.0477`, `ProjBSS=+0.0000`.
-  - `logistic_regression` (`balanced`, `none`): `FoldLL=1.1688`, `FoldBrier=0.2895`, `FoldAECE=0.4269`, `ProjBSS=-28.6372`.
-  - `logistic_regression` (`balanced`, `sigmoid`): `FoldPR=0.1030`, `FoldLL=0.1781`, `FoldBrier=0.0396`, `FoldAECE=0.0412`, `ProjBSS=-0.0005` (`Brier p_holm=0.0014`, `AECE p_holm=0.0005` vs `none`).
-  - `logistic_regression` (`balanced`, `temperature`): `FoldLL=0.7440`, `FoldBrier=0.2704`, `ProjBSS=-27.2690` *(failed: 1-param temperature lacks intercept to undo balanced weights)*.
-  - `random_forest` (`balanced`, `none`): `FoldPR=0.1338`, `FoldLL=0.2458`, `FoldBrier=0.0670`, `FoldAECE=0.1222`, `ProjBSS=-2.4338`.
-  - `random_forest` (`balanced`, `sigmoid`): `FoldPR=0.1359`, **`FoldLL=0.1646`**, **`FoldBrier=0.0383`**, `FoldECE=0.0356`, **`FoldAECE=0.0378`**, **`ProjBSS=+0.0434`** *(project-level Holm vs `none`: `Brier p_holm=1.0`, `AECE p_holm=0.451` — n.s. on `n=24` heterogeneous projects!)*.
-  - `random_forest` (`balanced`, `isotonic`): **`FoldPR=0.1430`**, `FoldLL=0.1685`, `FoldBrier=0.0387`, `FoldAECE=0.0414`, `ProjBSS=+0.0109`.
-  - `hist_gbdt` (`cw=None`, `sigmoid`): `FoldPR=0.1013`, `FoldLL=0.1694`, `FoldBrier=0.0389`, `FoldAECE=0.0383`, `ProjBSS=+0.0069`.
-  - `hist_gbdt` (`cw=None`, `temperature`): `FoldPR=0.1119`, `FoldLL=0.2028`, `FoldBrier=0.0541`, `ProjBSS=-0.7067` *(degraded vs `none` `0.0526`)*.
-  - *Pre-execution `static_plus_churn` (`19` features):* `hist_gbdt (cw=None, isotonic)` achieved `FoldPR=0.1221`, `FoldLL=0.1733`, `FoldBrier=0.0390` (`Brier r=-0.747, p_holm=0.0104` vs `none`), whereas `RF balanced + sigmoid` dropped `FoldPR` `0.0836 → 0.0474`.
+- **Track A Complete Reconciled Tables (Empirically Measured — `exp_q_002_results.json`; discrimination separated from calibration):**
+
+| Feature Set | Model | `cw` | Cal. | FoldPR | FoldROC | FoldLL | FoldBrier | FoldECE | FoldAECE | `ProjBSS` |
+|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
+| `full` (`23`) | `dummy_prior` | — | `none` | 0.0405 | 0.5000 | 0.1773 | 0.0394 | 0.0326 | 0.0477 | `+0.0000` |
+| `full` (`23`) | `logistic_regression` | `None` | `none` | 0.0709 | 0.5272 | 0.4462 | 0.1035 | 0.1186 | 0.1170 | `-1.8544` |
+| `full` (`23`) | `logistic_regression` | `balanced` | `none` | 0.0891 | 0.4980 | 1.1688 | 0.2895 | 0.4242 | 0.4269 | `-28.6372` |
+| `full` (`23`) | `logistic_regression` | `balanced` | `sigmoid` | 0.1030 | 0.6246 | 0.1781 | 0.0396 | 0.0320 | 0.0412 | `-0.0005` |
+| `full` (`23`) | `logistic_regression` | `balanced` | `isotonic` | 0.0750 | 0.5798 | 0.1789 | 0.0405 | 0.0421 | 0.0491 | `-0.0445` |
+| `full` (`23`) | `logistic_regression` | `balanced` | `temperature` | 0.0885 | 0.4979 | 0.7440 | 0.2704 | 0.4753 | 0.4751 | `-27.2690` |
+| `full` (`23`) | `random_forest` | `None` | `none` | 0.1313 | 0.6728 | 0.1808 | 0.0462 | 0.0605 | 0.0606 | `-0.4383` |
+| `full` (`23`) | `random_forest` | `balanced` | `none` | 0.1338 | 0.6732 | 0.2458 | 0.0670 | 0.1193 | 0.1222 | `-2.4338` |
+| `full` (`23`) | `random_forest` | `balanced` | `sigmoid` | 0.1359 | 0.6693 | **0.1646** | **0.0383** | 0.0356 | **0.0378** | **`+0.0434`** |
+| `full` (`23`) | `random_forest` | `balanced` | `isotonic` | **0.1430** | 0.6692 | 0.1685 | 0.0387 | 0.0369 | 0.0414 | `+0.0109` |
+| `full` (`23`) | `random_forest` | `balanced` | `temperature` | 0.1338 | 0.6732 | 0.2230 | 0.0597 | 0.0912 | 0.0906 | `-1.5288` |
+| `full` (`23`) | `hist_gbdt` | `None` | `none` | 0.1119 | 0.6380 | 0.2137 | 0.0526 | 0.0597 | 0.0586 | `-0.3842` |
+| `full` (`23`) | `hist_gbdt` | `balanced` | `none` | 0.0983 | 0.5773 | 0.3769 | 0.1189 | 0.1842 | 0.1864 | `-5.9912` |
+| `full` (`23`) | `hist_gbdt` | `None` | `sigmoid` | 0.1013 | 0.6048 | 0.1694 | 0.0389 | 0.0348 | 0.0383 | `+0.0069` |
+| `full` (`23`) | `hist_gbdt` | `None` | `isotonic` | 0.0689 | 0.5588 | 0.1780 | 0.0392 | 0.0329 | 0.0386 | `-0.0042` |
+| `full` (`23`) | `hist_gbdt` | `None` | `temperature` | 0.1119 | 0.6380 | 0.2028 | 0.0541 | 0.0767 | 0.0761 | `-0.7067` |
+| `static_plus_churn` (`19`) | `logistic_regression` | `balanced` | `none` | 0.0718 | 0.5445 | 0.8937 | 0.2615 | 0.4133 | 0.4122 | `-33.1134` |
+| `static_plus_churn` (`19`) | `logistic_regression` | `balanced` | `sigmoid` | 0.0450 | 0.5054 | 0.1803 | 0.0397 | 0.0322 | 0.0422 | `+0.0189` |
+| `static_plus_churn` (`19`) | `logistic_regression` | `balanced` | `isotonic` | 0.0532 | 0.5305 | 0.1815 | 0.0402 | 0.0350 | 0.0469 | `-0.0487` |
+| `static_plus_churn` (`19`) | `logistic_regression` | `balanced` | `temperature` | 0.0716 | 0.5444 | 0.6973 | 0.2486 | 0.4532 | 0.4532 | `-27.5745` |
+| `static_plus_churn` (`19`) | `random_forest` | `None` | `none` | **0.1352** | **0.7554** | 0.1787 | 0.0396 | 0.0466 | 0.0435 | `-0.4302` |
+| `static_plus_churn` (`19`) | `random_forest` | `balanced` | `none` | 0.0836 | 0.7009 | 0.3030 | 0.0828 | 0.1648 | 0.1675 | `-6.1643` |
+| `static_plus_churn` (`19`) | `random_forest` | `balanced` | `sigmoid` | 0.0474 | 0.6237 | 0.1771 | 0.0394 | 0.0316 | 0.0379 | `+0.0180` |
+| `static_plus_churn` (`19`) | `random_forest` | `balanced` | `isotonic` | 0.0486 | 0.6207 | 0.1819 | 0.0394 | 0.0314 | 0.0419 | `+0.0144` |
+| `static_plus_churn` (`19`) | `random_forest` | `balanced` | `temperature` | 0.0836 | 0.7009 | 0.2602 | 0.0702 | 0.1084 | 0.1129 | `-4.5024` |
+| `static_plus_churn` (`19`) | `hist_gbdt` | `None` | `none` | 0.0790 | 0.6533 | 0.2107 | 0.0429 | 0.0450 | 0.0471 | `-0.3905` |
+| `static_plus_churn` (`19`) | `hist_gbdt` | `None` | `sigmoid` | 0.0598 | 0.6334 | 0.1768 | 0.0394 | 0.0297 | 0.0400 | `+0.0096` |
+| `static_plus_churn` (`19`) | `hist_gbdt` | `None` | `isotonic` | 0.1221 | 0.6420 | 0.1733 | 0.0390 | 0.0322 | 0.0418 | `-0.0356` |
+| `static_plus_churn` (`19`) | `hist_gbdt` | `None` | `temperature` | 0.0790 | 0.6533 | 0.1941 | 0.0442 | 0.0507 | 0.0546 | `-0.6883` |
+
+*(Full `static` 11-feature rows + all `static_plus_churn` `cw=None`/`balanced` rows stored in `exp_q_002_results.json`. Significant paired project-level Holm results at `p_holm < 0.05` (`n=24`): `Brier` — `spc:LR:sig` `0.00075`, `spc:LR:iso` `0.00066`, `spc:HGB:iso` `0.01039`, `full:LR:sig` `0.00136`, `full:LR:iso` `0.00122`; `LogLoss` — `spc:LR:sig` `0.00417`, `spc:LR:iso` `0.00407`, `full:LR:sig` `0.00407`, `full:LR:iso` `0.00269`; `AECE` — `spc:LR:sig` `0.00029`, `spc:LR:iso` `0.00034`, `spc:RF:sig` `0.00965`, `spc:RF:iso` `0.01016`, `spc:RF:temp` `0.00335`, `full:LR:sig` `0.00048`, `full:LR:iso` `0.00048`. **Zero** `PR-AUC` calibration comparisons reached significance.)*
 - **Track B (`[SIMULATED SEQUENTIAL]`, `full` cold-start `RF bal+sigmoid` vs global train base rate vs `Beta(1,1)`, `5` seeds):**
   - `kappa=5, n=10`: `global` `Brier=0.00114, MAE=0.0161, FlakyCov=0.902`; `ML prior` `Brier=0.00115, MAE=0.0148, FlakyCov=0.895`.
   - `kappa=20, n=10`: `global` `Brier=0.00419, MAE=0.0317, FlakyCov=0.651`; `ML prior` `Brier=0.00425, MAE=0.0293, FlakyCov=0.448`; `n=50`: `FlakyFalseConf=0.409` (ML) vs `0.575` (global).
   - `kappa=50, n=10`: `global` `Brier=0.00650, FlakyCov=0.352`; `ML prior` `Brier=0.00660, FlakyCov=0.141` *(overconfident prior!)*.
-  - *Boundary caveat:* Two-sided 90% Beta CIs miss `q_true=1.0` (`96.35%` deterministic tests → `ci_coverage_all=0.01–0.03`); use one-sided lower confidence bounds `[q_lo, 1.0]` in `T-023`.
+  - *Statistical coverage audit:* Track B set `p_true = p_emp` from `test_results.csv` (`25,790 / 26,765` rows have `NumFailingRuns == 0`, giving exact `q_true = 1.0` in simulation, plus `147` rows with `NumFailingRuns > 0` and `IsFlaky == 0`). Zero observed failures in finite runs does **not** prove latent real-world reliability `= 1.0`. Open-support equal-tailed `(0, 1)` Beta intervals mechanically exclude point mass `q_true = 1.0` (`ci_coverage_all=0.01–0.03`); we do **not** treat swapping to `[q_lo, 1.0]` as a coverage correction. Future controlled simulations (`T-023`) must test coverage against known **interior** latent reliabilities `q_latent ∈ (0, 1)`.
 - **Artifact:** `scripts/run_exp_q_002.py`, `experiments/results/exp_q_002_results.json`.
