@@ -1,0 +1,45 @@
+# EXP-F-001: Non-Punitive Flaky-Test Triage & Selective Reruns (`T-023`, `H4`)
+# DO NOT RUN FULL EXPERIMENT UNTIL IMPLEMENTATION, TESTS & PROTOCOL ARE APPROVED.
+experiment_id: EXP-F-001
+status: implemented_awaiting_run_approval
+dataset_sources:
+  defects4j_candidates: defects4j_5_projects_prioritization_candidates_v3
+  flakeflagger_rates: flakeflagger_test_results_nonzero_flaky_rates
+seeds: [42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61]
+n_bootstrap: 2000
+primary_budgets: [0.10, 0.25, 0.50]
+rerun_budget_caps: [0.00, 0.05, 0.10, 0.20]
+n_prior_builds: 30
+ci_level: 0.90
+# Explicitly labeled FIXED parameters (never tuned on held-out projects)
+fixed_parameters:
+  prior_strength_kappa: 5.0
+  recency_decay: 1.0
+  k_max_reruns: 1
+  flaky_flag_threshold: 0.10
+  canary_min_observed_exec: 4
+  canary_min_observed_fails: 3
+  canary_fail_rate_trigger: 0.25
+  global_prior_flaky_rate: 0.0365
+# Explicitly labeled LOPO-TUNED parameters (tuned strictly on 4 training projects per fold)
+lopo_tuned_grids:
+  rerun_p_flaky_threshold: [0.02, 0.05, 0.10, 0.20]
+  rerun_uncertainty_threshold: [0.10, 0.20, 0.35]
+# Sensitivity sweeps (reported separately, never selected on held-out projects)
+sensitivity_sweeps:
+  prior_strength_kappa: [2.0, 5.0, 10.0, 20.0]
+  recency_decay: [0.90, 0.95, 1.0]
+scenarios:
+  - S0_clean_reference
+  - S1_uniform_overlap_5pct
+  - S1_uniform_overlap_10pct
+  - S2_adversarial_25pct_fault_flaky
+  - S3_sole_coverer_flaky
+  - S4_cold_start_unseen
+  - S5_correlated_env_outage
+  - S6_deterministic_regression_on_flaky
+  - S7_nonstationary_drift
+statistical_independence_note: >
+  20 seeds x 141 bug instances across 5 repositories MUST NOT be described as
+  2,820 independent real-world observations. Report per-project breakdowns for
+  all 5 repos, seed-level IQR, and paired bug-level seed means separately.
