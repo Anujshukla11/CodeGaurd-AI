@@ -1,0 +1,182 @@
+# EXP-R-003: Strictly Pre-Commit Architecture-Metric Ablation for R(c) (T-021, RQ5)
+# Preserves EXP-R-001 and EXP-R-002 completely untouched.
+experiment_id: EXP-R-003
+dataset: defects4j_5_projects_szz_commits_v2_plus_precommit_arch
+seed: 42
+train_fraction: 0.70
+n_bootstrap: 1000
+bulk_rule: "num_files_changed >= 20 OR total_churn >= 1000 (is_bulk_commit == 1)"
+feature_sets:
+  B0_churn_only:
+    - total_churn
+  F0_diff_only:
+    - lines_added
+    - lines_deleted
+    - total_churn
+    - num_files_changed
+    - num_java_files_changed
+    - num_prod_java_files_changed
+    - num_test_files_changed
+    - num_hunks
+    - max_file_churn
+    - change_entropy
+    - add_delete_ratio
+  F1_diff_plus_repo_history:
+    - lines_added
+    - lines_deleted
+    - total_churn
+    - num_files_changed
+    - num_java_files_changed
+    - num_prod_java_files_changed
+    - num_test_files_changed
+    - num_hunks
+    - max_file_churn
+    - change_entropy
+    - add_delete_ratio
+    - repo_prior_max_file_commits
+    - repo_prior_mean_file_commits
+    - repo_prior_author_commits
+  F2_diff_plus_full_history_latency_safe:
+    - lines_added
+    - lines_deleted
+    - total_churn
+    - num_files_changed
+    - num_java_files_changed
+    - num_prod_java_files_changed
+    - num_test_files_changed
+    - num_hunks
+    - max_file_churn
+    - change_entropy
+    - add_delete_ratio
+    - repo_prior_max_file_commits
+    - repo_prior_mean_file_commits
+    - repo_prior_author_commits
+    - prior_buggy_file_commits
+  A0_arch_only:
+    - arch_max_ca
+    - arch_sum_ca
+    - arch_max_ce
+    - arch_mean_ce
+    - arch_max_instability
+    - arch_mean_instability
+    - arch_max_pagerank
+    - arch_max_betweenness
+    - arch_max_complexity
+    - arch_mean_complexity
+    - arch_min_call_cohesion
+    - arch_max_methods_count
+    - arch_frac_no_direct_test_link
+    - arch_matched_prod_classes
+  A1_diff_plus_coupling:
+    - lines_added
+    - lines_deleted
+    - total_churn
+    - num_files_changed
+    - num_java_files_changed
+    - num_prod_java_files_changed
+    - num_test_files_changed
+    - num_hunks
+    - max_file_churn
+    - change_entropy
+    - add_delete_ratio
+    - arch_max_ca
+    - arch_sum_ca
+    - arch_max_ce
+    - arch_mean_ce
+    - arch_max_instability
+    - arch_mean_instability
+  A2_diff_plus_centrality_complexity_cohesion:
+    - lines_added
+    - lines_deleted
+    - total_churn
+    - num_files_changed
+    - num_java_files_changed
+    - num_prod_java_files_changed
+    - num_test_files_changed
+    - num_hunks
+    - max_file_churn
+    - change_entropy
+    - add_delete_ratio
+    - arch_max_pagerank
+    - arch_max_betweenness
+    - arch_max_complexity
+    - arch_mean_complexity
+    - arch_min_call_cohesion
+    - arch_max_methods_count
+    - arch_frac_no_direct_test_link
+  A3_diff_plus_all_arch:
+    - lines_added
+    - lines_deleted
+    - total_churn
+    - num_files_changed
+    - num_java_files_changed
+    - num_prod_java_files_changed
+    - num_test_files_changed
+    - num_hunks
+    - max_file_churn
+    - change_entropy
+    - add_delete_ratio
+    - arch_max_ca
+    - arch_sum_ca
+    - arch_max_ce
+    - arch_mean_ce
+    - arch_max_instability
+    - arch_mean_instability
+    - arch_max_pagerank
+    - arch_max_betweenness
+    - arch_max_complexity
+    - arch_mean_complexity
+    - arch_min_call_cohesion
+    - arch_max_methods_count
+    - arch_frac_no_direct_test_link
+    - arch_matched_prod_classes
+  A4_full_history_plus_all_arch:
+    - lines_added
+    - lines_deleted
+    - total_churn
+    - num_files_changed
+    - num_java_files_changed
+    - num_prod_java_files_changed
+    - num_test_files_changed
+    - num_hunks
+    - max_file_churn
+    - change_entropy
+    - add_delete_ratio
+    - repo_prior_max_file_commits
+    - repo_prior_mean_file_commits
+    - repo_prior_author_commits
+    - prior_buggy_file_commits
+    - arch_max_ca
+    - arch_sum_ca
+    - arch_max_ce
+    - arch_mean_ce
+    - arch_max_instability
+    - arch_mean_instability
+    - arch_max_pagerank
+    - arch_max_betweenness
+    - arch_max_complexity
+    - arch_mean_complexity
+    - arch_min_call_cohesion
+    - arch_max_methods_count
+    - arch_frac_no_direct_test_link
+    - arch_matched_prod_classes
+models:
+  - model_name: churn_heuristic
+    calibration: none
+    class_weight: null
+  - model_name: logistic_regression
+    calibration: sigmoid
+    class_weight: balanced
+  - model_name: random_forest
+    calibration: none
+    class_weight: null
+  - model_name: random_forest
+    calibration: sigmoid
+    class_weight: balanced
+  - model_name: hist_gbdt
+    calibration: none
+    class_weight: null
+  - model_name: hist_gbdt
+    calibration: sigmoid
+    class_weight: null
+

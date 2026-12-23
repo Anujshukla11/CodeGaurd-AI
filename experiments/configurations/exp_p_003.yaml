@@ -1,0 +1,26 @@
+# EXP-P-003: Two-Stage Provenance-Aware Selection, Diversity & Tiered Coverage Fusion (T-021)
+# Preserves EXP-P-001, EXP-P-002, and EXP-P-SIM-002 completely untouched.
+experiment_id: EXP-P-003
+dataset: defects4j_5_projects_prioritization_candidates_v3
+seed: 42
+random_tie_seeds:
+  - 42
+  - 43
+  - 44
+  - 45
+  - 46
+hop_limits:
+  - 1
+  - 2
+  - 3
+  - 4
+budgets:
+  - 0.10
+  - 0.25
+  - 0.50
+n_bootstrap: 2000
+notes:
+  localization_oracle: "Changed classes/methods come from minimized_patch old_line_range on pre-fix bug_sha (same as EXP-P-002)."
+  no_silent_discard: "Every candidate test remains in the ranking via a fallback tier."
+  deprecated_max_fusion: "max(I_static, 0.85*is_d4j_relevant) is included ONLY as a labeled deprecated_reference_only comparison to check Cli regression."
+
