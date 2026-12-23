@@ -4,6 +4,15 @@ Chronological development history across meaningful work sessions.
 
 ---
 
+## Session 18 — 2026-12-23 (`T-023` Audit Remediation — Local, Full Run Held)
+
+- **Objective:** Resolve all confirmed findings from the `T-023` audit locally on top of `9bda6ec` without launching `EXP-F-001`, pushing commits, rewriting history, or editing prior `EXP-P/Q/R` artifacts.
+- **Work Completed:** Removed oracle `bug.fault_tests` leakage from `sole_coverers` (`compute_static_sole_coverers` using `covered_impacted_prod`, `None`/`"unknown"` when unavailable); preserved chronological `prior_history` for `S7` `recency_decay`; redesigned canary state machine (`canary_min_probes=2`, non-freezing ambiguous/budget-blocked handling, canary estimator update, explicit `canary_test_names`/`canary_cost_seconds`); made `exp_f_001.yaml` authoritative (budgets, `ci_level`, `lopo_tuning_budget`, `loss_weights`, `p5_separate_lopo_tuning`, `uncapped_p3_references`, `sensitivity_sweeps`, `--overwrite`, exit-`2` gate, complete metadata); added full `Lang`/non-`Lang`, `q_latent_cov_by_tier`, `triage_quality_per_project`, all-metric seed IQR, and 5-family Holm comparisons; reconciled `EXP_F_001_DESIGN.md`; expanded test suite to `10` `T-023` tests.
+- **Tests Performed:** `pytest -v` -> **`59 passed in 14.75s`** (`0` failures, `0` skipped); gate check exited `2`.
+- **Next Actions:** Commit remediation locally (NOT pushed); await approval before pushing or running `--approved-full-run`.
+
+---
+
 ## Session 17 — 2026-12-23 (`c026ef8` Pushed; `T-023` Impl/Tests Complete; Data Engine Revised)
 
 - **Objective:** Audit and push `c026ef8`, amend `EXP_F_001_DESIGN.md`, implement `T-023` (`ml/failure_analysis/`, `ml/explainability/`, `exp_f_001_harness.py`, gated runner, adversarial/LOPO/budget tests) **without running full `EXP-F-001`**, and revise `REPOSITORY_DATA_ENGINE_PROPOSAL.md` (`D-011`, `D-012`).

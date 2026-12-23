@@ -2,6 +2,18 @@
 
 This document records verified engineering implementation work, tests run, and technical notes per module.
 
+## 2026-12-23 — `T-023` Audit Remediation (Local, Full Run Still Held)
+
+- **Remediated Files (on top of `9bda6ec`; zero edits to `sequential.py` or prior `EXP-P/Q/R` artifacts):**
+  - `benchmark/evaluation/exp_f_001_harness.py`: Removed oracle `bug.fault_tests` from `sole_coverers` via `compute_static_sole_coverers` (strictly pre-execution `covered_impacted_prod`, `None`/`"unknown"` when unavailable); added chronological `prior_history` sequences (`oldest -> newest`) fixing `S7` `recency_decay`; added `tune_lopo_policy_thresholds` supporting independent `P4`/`P5` LOPO tuning, `ci_level`, YAML `loss_weights`/`p5_two_stage_config`, and `seed`; tracked both `ttfd_seconds` (`regression_associated`) & `ttfd_surfaced_seconds`; disclosed `classes_present_in_macro_f1`/`classes_excluded_zero_support` + `per_class` + `diagnosis_correctness_*`.
+  - `ml/failure_analysis/triage.py`: Enforced `VALID_POLICY_NAMES`; added `is_sole_coverer: bool | None` (`sole_coverer_status`); upgraded canary probe to `canary_min_probes=2` distinct already-failed un-rerun tests; stopped ambiguous/budget-blocked canaries from freezing subsequent failures; updated each canary's own `estimator`; separated `rerun_cost_seconds` (own) from `canary_cost_seconds` / `canary_test_names`; retained static sole coverers as `regression_associated` even during confirmed burst outage.
+  - `ml/explainability/evidence.py`: Exposed `sole_coverer_status`, `canary_test_name`, `canary_test_names`, `canary_cost_seconds`, and `suspected_env_outage`.
+  - `experiments/configurations/exp_f_001.yaml` & `scripts/run_exp_f_001.py`: Authoritative YAML consumption (`primary_budgets`, `rerun_budget_caps`, `ci_level`, `lopo_tuning_budget`, `lopo_loss_weights`, `p5_separate_lopo_tuning`, `p5_two_stage_config`, `canary_min_probes`, `intermittent_regression_prob`, `uncapped_p3_references`, `sensitivity_sweeps`); persisted `q_latent_cov_by_tier`, `lang_only`/`non_lang`, `triage_quality_per_project`, all-metric `seed_distribution_iqr`, 5-family Holm comparisons, `git_sha`/dataset SHA-256/`timestamp_utc` metadata; `--overwrite` guard; gate exits `2`.
+  - `ml/tests/test_failure_analysis_and_exp_f_001.py`: Expanded from `5` to `10` comprehensive tests covering oracle-leakage invariance, `P0` vs `P1`, `P2` non-sole/unknown/burst, `P3` `k=1/k=2` capped & uncapped, multi-canary/duplicate-skip/reversed-order/ambiguous/budget-blocked/cost-attribution, `S6`/`S7` chronological decay, separate `P4`/`P5` LOPO, all 4 explanation classes, determinism, YAML consumption, gate, overwrite protection, and metadata.
+- **Verification:** `pytest -v` -> **`59 passed in 14.75s`** (`0` failures, `0` skipped); `run_exp_f_001.py` exits `2` at gate (**full experiment NOT launched**).
+
+---
+
 ## 2026-12-23 — `T-023` Failure Analysis, Explainability & `EXP-F-001` Harness (Full Run Held)
 
 - **Added Files (zero edits to `sequential.py` or prior `EXP-P/Q/R` artifacts):**
