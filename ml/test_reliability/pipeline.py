@@ -7,6 +7,7 @@ import logging
 
 import numpy as np
 import pandas as pd
+from scipy.optimize import minimize_scalar
 from sklearn.base import BaseEstimator, clone
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.dummy import DummyClassifier
@@ -14,7 +15,7 @@ from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassif
 from sklearn.impute import SimpleImputer
 from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import f1_score, precision_score, recall_score
+from sklearn.metrics import f1_score, log_loss, precision_score, recall_score
 from sklearn.model_selection import GroupKFold
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
@@ -140,13 +141,39 @@ def build_reliability_estimator(
     )
 
 
+def fit_temperature_scaler(raw_probs: np.ndarray, y_true: np.ndarray, eps: float = 1e-6) -> float:
+    """Fit 1-parameter temperature `T > 0` minimizing binary log-loss on `sigmoid(logit(p)/T)`."""
+    y_t = np.asarray(y_true, dtype=int)
+    if len(np.unique(y_t)) < 2:
+        return 1.0
+    clipped = np.clip(np.asarray(raw_probs, dtype=float), eps, 1.0 - eps)
+    logits = np.log(clipped / (1.0 - clipped))
+
+    def _objective(log_t: float) -> float:
+        temp = float(np.exp(log_t))
+        scaled = 1.0 / (1.0 + np.exp(-np.clip(logits / temp, -30.0, 30.0)))
+        scaled = np.clip(scaled, eps, 1.0 - eps)
+        return float(log_loss(y_t, scaled, labels=[0, 1]))
+
+    res = minimize_scalar(_objective, bounds=(-2.5, 3.0), method="bounded")
+    return float(np.exp(res.x))
+
+
+def apply_temperature_scaler(raw_probs: np.ndarray, temperature: float, eps: float = 1e-6) -> np.ndarray:
+    """Apply fitted temperature `T > 0` to probabilities strictly preserving rank order."""
+    clipped = np.clip(np.asarray(raw_probs, dtype=float), eps, 1.0 - eps)
+    logits = np.log(clipped / (1.0 - clipped))
+    temp = max(float(temperature), 1e-3)
+    return np.clip(1.0 / (1.0 + np.exp(-np.clip(logits / temp, -30.0, 30.0))), 0.0, 1.0)
+
+
 def _calibrate_1d_oof(
     raw_probs: np.ndarray,
     y_train: np.ndarray,
     inner_splits: list[tuple[np.ndarray, np.ndarray]],
     method: str,
 ) -> np.ndarray:
-    """Apply fast out-of-fold 1D Platt/isotonic calibration over raw OOF scores."""
+    """Apply fast out-of-fold 1D Platt/isotonic/temperature calibration over raw OOF scores."""
     cal_oof = np.zeros_like(raw_probs, dtype=float)
     eps = 1e-6
     clipped = np.clip(raw_probs, eps, 1.0 - eps)
@@ -156,7 +183,10 @@ def _calibrate_1d_oof(
         if len(np.unique(y_in_tr)) < 2:
             cal_oof[in_va] = float(y_in_tr.mean())
             continue
-        if method == "sigmoid":
+        if method == "temperature":
+            temp = fit_temperature_scaler(clipped[in_tr], y_in_tr, eps=eps)
+            cal_oof[in_va] = apply_temperature_scaler(clipped[in_va], temp, eps=eps)
+        elif method == "sigmoid":
             logits_tr = np.log(clipped[in_tr] / (1.0 - clipped[in_tr])).reshape(-1, 1)
             logits_va = np.log(clipped[in_va] / (1.0 - clipped[in_va])).reshape(-1, 1)
             lr = LogisticRegression(C=1.0, max_iter=200)
@@ -221,9 +251,9 @@ def run_group_cv_benchmark(
     - Zero project overlap between train and test folds (checked explicitly per fold).
     - Calibrator and F1 threshold fitted exclusively inside training data.
     """
-    if calibration_method not in ("none", "sigmoid", "isotonic"):
+    if calibration_method not in ("none", "sigmoid", "isotonic", "temperature"):
         raise ValueError(
-            f"Unsupported calibration_method '{calibration_method}'. Use 'none', 'sigmoid', or 'isotonic'."
+            f"Unsupported calibration_method '{calibration_method}'. Use 'none', 'sigmoid', 'isotonic', or 'temperature'."
         )
 
     y_arr = np.asarray(y, dtype=int)
@@ -263,7 +293,25 @@ def run_group_cv_benchmark(
             fold_thr = find_optimal_f1_threshold(y_tr, inner_oof)
 
         # 2. Fit final fold model (+ optional post-hoc calibrator using inner GroupKFold)
-        if calibration_method != "none" and model_name != "dummy_prior":
+        if calibration_method == "temperature" and model_name != "dummy_prior":
+            inner_cal_splits = list(
+                GroupKFold(n_splits=min(3, len(np.unique(grp_tr)))).split(X_tr, y_tr, grp_tr)
+            )
+            inner_raw = np.zeros(len(y_tr), dtype=float)
+            for in_tr, in_va in inner_cal_splits:
+                y_in_tr = y_tr[in_tr]
+                if len(np.unique(y_in_tr)) < 2:
+                    inner_raw[in_va] = float(y_in_tr.mean())
+                    continue
+                in_est = clone(base_est)
+                in_est.fit(X_tr.iloc[in_tr], y_in_tr)
+                inner_raw[in_va] = in_est.predict_proba(X_tr.iloc[in_va])[:, 1]
+            temp = fit_temperature_scaler(inner_raw, y_tr)
+            fitted_model = clone(base_est)
+            fitted_model.fit(X_tr, y_tr)
+            raw_te = np.clip(np.asarray(fitted_model.predict_proba(X_te)[:, 1], dtype=float), 0.0, 1.0)
+            probs_te = apply_temperature_scaler(raw_te, temp)
+        elif calibration_method != "none" and model_name != "dummy_prior":
             inner_cal_splits = list(
                 GroupKFold(n_splits=min(3, len(np.unique(grp_tr)))).split(X_tr, y_tr, grp_tr)
             )
@@ -273,11 +321,12 @@ def run_group_cv_benchmark(
                 cv=inner_cal_splits,
             )
             fitted_model.fit(X_tr, y_tr)
+            probs_te = np.clip(np.asarray(fitted_model.predict_proba(X_te)[:, 1], dtype=float), 0.0, 1.0)
         else:
             fitted_model = clone(base_est)
             fitted_model.fit(X_tr, y_tr)
+            probs_te = np.clip(np.asarray(fitted_model.predict_proba(X_te)[:, 1], dtype=float), 0.0, 1.0)
 
-        probs_te = np.clip(np.asarray(fitted_model.predict_proba(X_te)[:, 1], dtype=float), 0.0, 1.0)
         oof_probs[te_idx] = probs_te
         oof_preds_tuned[te_idx] = (probs_te >= fold_thr).astype(int)
 

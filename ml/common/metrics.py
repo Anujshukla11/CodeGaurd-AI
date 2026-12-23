@@ -7,6 +7,7 @@ from sklearn.metrics import (
     average_precision_score,
     brier_score_loss,
     f1_score,
+    log_loss,
     precision_score,
     recall_score,
     roc_auc_score,
@@ -63,6 +64,61 @@ def expected_calibration_error(
     return float(ece)
 
 
+def adaptive_expected_calibration_error(
+    y_true: np.ndarray,
+    y_prob: np.ndarray,
+    n_bins: int = 10,
+) -> float:
+    """Compute Adaptive (equal-count quantile) ECE so skewed low-probability tails are resolved."""
+    y_t = np.asarray(y_true, dtype=float)
+    y_p = np.clip(np.asarray(y_prob, dtype=float), 0.0, 1.0)
+    if y_t.shape != y_p.shape:
+        raise ValueError(f"Shape mismatch: y_true={y_t.shape}, y_prob={y_p.shape}")
+    n = len(y_t)
+    if n == 0:
+        raise ValueError("Cannot compute adaptive ECE on empty arrays.")
+    eff_bins = min(max(1, n_bins), n)
+    order = np.argsort(y_p, kind="mergesort")
+    chunks = np.array_split(order, eff_bins)
+    ece = 0.0
+    for idxs in chunks:
+        if len(idxs) == 0:
+            continue
+        ece += (len(idxs) / n) * abs(float(y_t[idxs].mean()) - float(y_p[idxs].mean()))
+    return float(ece)
+
+
+def brier_skill_score(
+    y_true: np.ndarray,
+    y_prob: np.ndarray,
+    ref_prob: float | np.ndarray,
+) -> float:
+    """Compute `1 - Brier(model) / Brier(ref)`; returns NaN when reference Brier is 0."""
+    y_t = np.asarray(y_true, dtype=int)
+    y_p = np.clip(np.asarray(y_prob, dtype=float), 0.0, 1.0)
+    ref = (
+        np.full(len(y_t), float(ref_prob), dtype=float)
+        if np.ndim(ref_prob) == 0
+        else np.clip(np.asarray(ref_prob, dtype=float), 0.0, 1.0)
+    )
+    b_ref = float(brier_score_loss(y_t, ref))
+    if b_ref <= 1e-12:
+        return float("nan")
+    b_mod = float(brier_score_loss(y_t, y_p))
+    return float(1.0 - (b_mod / b_ref))
+
+
+def safe_log_loss(
+    y_true: np.ndarray,
+    y_prob: np.ndarray,
+    eps: float = 1e-6,
+) -> float:
+    """Compute binary cross-entropy safely across single-class project slices."""
+    y_t = np.asarray(y_true, dtype=int)
+    y_p = np.clip(np.asarray(y_prob, dtype=float), eps, 1.0 - eps)
+    return float(log_loss(y_t, y_p, labels=[0, 1]))
+
+
 def find_optimal_f1_threshold(
     y_true: np.ndarray,
     y_prob: np.ndarray,
@@ -101,7 +157,9 @@ def classification_and_calibration_metrics(
         "pr_auc": pr_auc,
         "roc_auc": roc_auc,
         "brier_score": float(brier_score_loss(y_t, y_p)),
+        "log_loss": safe_log_loss(y_t, y_p),
         "ece": expected_calibration_error(y_t, y_p, n_bins=n_bins),
+        "adaptive_ece": adaptive_expected_calibration_error(y_t, y_p, n_bins=n_bins),
         "precision": float(precision_score(y_t, preds, zero_division=0)),
         "recall": float(recall_score(y_t, preds, zero_division=0)),
         "f1": float(f1_score(y_t, preds, zero_division=0)),
