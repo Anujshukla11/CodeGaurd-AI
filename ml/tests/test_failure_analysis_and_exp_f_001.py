@@ -15,6 +15,7 @@ import yaml
 
 from benchmark.evaluation.exp_f_001_harness import (
     BugScenarioData,
+    EvalCache,
     SCENARIO_NAMES,
     SimulatedBugEpisode,
     compute_static_sole_coverers,
@@ -606,3 +607,155 @@ def test_runner_gate_overwrite_yaml_consumption_and_metadata(tmp_path: Path) -> 
     assert "ttfd_seconds" in p4_out["seed_distribution_iqr"]
     assert set(b_out["paired_p4_holm_by_metric"].keys()) == set(run_exp_f_001.PAIRED_METRIC_FAMILIES)
     assert "P3_rerun_all_k1_uncapped" in res["scenarios"]["S0_clean_reference"]["uncapped_references"]["primary_50"]
+
+
+def test_eval_cache_equivalence_and_isolation() -> None:
+    bug = BugScenarioData(
+        "Lang", 7,
+        (
+            CandidateArchRecord("Lang.T0", 0.4, 0.9, 1, 1, "syntax_direct", covered_impacted_prod=frozenset({"A"})),
+            CandidateArchRecord("Lang.T1", 0.3, 0.5, 2, 2, "syntax_direct", covered_impacted_prod=frozenset({"B"})),
+            CandidateArchRecord("Lang.T2", 0.2, 0.2, -1, -1, "none", covered_impacted_prod=frozenset({"B"})),
+        ),
+        frozenset({"Lang.T0"}),
+    )
+    ep = simulate_bug_episode(bug, "S7_nonstationary_drift", np.array([0.15, 0.30]), seed=42, n_prior_builds=15)
+    cache = EvalCache()
+
+    # Mutating cloned estimator & static durations returned by cache MUST NOT corrupt future hits
+    est_a, snap_a, key_a = cache.get_prior_test_state("Lang.T0", ep.prior_history["Lang.T0"], 5.0, 0.90, 0.0365, 0.90)
+    est_a.update_flaky_observation(True)
+    est_a.update_duration(99.0)
+    est_b, snap_b, key_b = cache.get_prior_test_state("Lang.T0", ep.prior_history["Lang.T0"], 5.0, 0.90, 0.0365, 0.90)
+    assert snap_b == snap_a and key_b == key_a and est_b.posterior_key() == key_a
+
+    durs_a, _, _, _ = cache.get_static_meta(bug.candidates)
+    durs_a["Lang.T0"] = 9999.0
+    durs_b, _, _, _ = cache.get_static_meta(bug.candidates)
+    assert durs_b["Lang.T0"] == pytest.approx(0.4)
+
+    # Cached == uncached across ALL policies and multiple evaluation orders
+    pols = list(run_exp_f_001.CAPPED_POLICIES)
+    res_unc = {}
+    res_fwd = {}
+    res_rev = {}
+    for pname in pols:
+        pcfg = PolicyConfig(pname, use_canary_probe=pname.startswith(("P4_", "P5_")))
+        res_unc[pname] = evaluate_episode_policy(bug, ep, pcfg, 1.0, 0.5, recency_decay=0.90, seed=42, eval_cache=None)
+        res_fwd[pname] = evaluate_episode_policy(bug, ep, pcfg, 1.0, 0.5, recency_decay=0.90, seed=42, eval_cache=cache)
+    for pname in reversed(pols):
+        pcfg = PolicyConfig(pname, use_canary_probe=pname.startswith(("P4_", "P5_")))
+        res_rev[pname] = evaluate_episode_policy(bug, ep, pcfg, 1.0, 0.5, recency_decay=0.90, seed=42, eval_cache=cache)
+    for pname in pols:
+        assert res_fwd[pname] == res_unc[pname]
+        assert res_rev[pname] == res_unc[pname]
+
+
+def test_checkpoint_resume_incompatible_rejection_and_atomic_write_safety(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    real_cfg = yaml.safe_load((Path("experiments/configurations/exp_f_001.yaml")).read_text(encoding="utf-8"))
+    mini_cfg = {
+        "experiment_id": "EXP-F-001-CKPT-TEST",
+        "seeds": [42, 43],
+        "n_bootstrap": 30,
+        "primary_budgets": [0.50],
+        "rerun_budget_caps": [0.10],
+        "n_prior_builds": 10,
+        "ci_level": 0.90,
+        "lopo_tuning_budget": {"primary_budget": 0.50, "rerun_budget_cap": 0.10},
+        "lopo_loss_weights": real_cfg["lopo_loss_weights"],
+        "p5_separate_lopo_tuning": True,
+        "fixed_parameters": real_cfg["fixed_parameters"],
+        "p5_two_stage_config": real_cfg["p5_two_stage_config"],
+        "uncapped_p3_references": [{"name": "P3_rerun_all_k1_uncapped", "k_max_reruns": 1}],
+        "lopo_tuned_grids": {"rerun_p_flaky_threshold": [0.05], "rerun_uncertainty_threshold": [0.20]},
+        "sensitivity_sweeps": {
+            "enabled": True,
+            "scenarios": ["S7_nonstationary_drift"],
+            "budget": {"primary_budget": 0.50, "rerun_budget_cap": 0.10},
+            "prior_strength_kappa": [5.0],
+            "recency_decay": [0.90, 1.0],
+        },
+        "scenarios": ["S0_clean_reference", "S7_nonstationary_drift"],
+        "statistical_independence_note": "unit test only",
+    }
+    bugs = [
+        BugScenarioData("Lang", 1, (
+            CandidateArchRecord("Lang.T0", 0.5, 0.9, 1, 1, "syntax_direct", covered_impacted_prod=frozenset({"A"})),
+            CandidateArchRecord("Lang.T1", 0.5, 0.1, -1, -1, "none", covered_impacted_prod=frozenset({"B"})),
+        ), frozenset({"Lang.T0"})),
+        BugScenarioData("Cli", 1, (
+            CandidateArchRecord("Cli.T0", 0.5, 0.9, 1, 1, "syntax_direct", covered_impacted_prod=frozenset({"C"})),
+            CandidateArchRecord("Cli.T1", 0.5, 0.1, -1, -1, "none", covered_impacted_prod=frozenset({"D"})),
+        ), frozenset({"Cli.T0"})),
+    ]
+    emp = np.array([0.20])
+    ds_meta = {"synthetic_hash": "abc123"}
+
+    # 1. Full uncached reference
+    ref = run_exp_f_001.run_experiment(mini_cfg, bugs, emp, ds_meta, eval_use_cache=False, git_sha_override="sha_test")
+
+    # 2. Simulate interruption during scenario 2 (after scenario 1 checkpoint committed!)
+    ckpt_dir = tmp_path / "ckpts"
+    real_run_one = run_exp_f_001._run_one_scenario
+    calls = {"n": 0}
+
+    def _fail_on_second(sc, *args, **kwargs):
+        calls["n"] += 1
+        if sc == "S7_nonstationary_drift":
+            raise RuntimeError("simulated crash mid-scenario-2")
+        return real_run_one(sc, *args, **kwargs)
+
+    monkeypatch.setattr(run_exp_f_001, "_run_one_scenario", _fail_on_second)
+    with pytest.raises(RuntimeError, match="simulated crash"):
+        run_exp_f_001.run_experiment(mini_cfg, bugs, emp, ds_meta, checkpoint_dir=ckpt_dir, resume=False, git_sha_override="sha_test")
+
+    # Verify S0 checkpoint preserved and fresh non-resume refuses to clobber it
+    assert (ckpt_dir / "manifest.json").is_file()
+    assert (ckpt_dir / "scenario_S0_clean_reference.json").is_file()
+    assert not (ckpt_dir / "scenario_S7_nonstationary_drift.json").exists()
+    with pytest.raises(FileExistsError):
+        run_exp_f_001.run_experiment(mini_cfg, bugs, emp, ds_meta, checkpoint_dir=ckpt_dir, resume=False, git_sha_override="sha_test")
+
+    # 3. Restore & resume -> skips S0, finishes S7 + sweeps, matches uncached reference EXACTLY!
+    monkeypatch.setattr(run_exp_f_001, "_run_one_scenario", real_run_one)
+    resumed = run_exp_f_001.run_experiment(mini_cfg, bugs, emp, ds_meta, checkpoint_dir=ckpt_dir, resume=True, git_sha_override="sha_test")
+    assert resumed["run_status"] == "complete"
+    ref_cmp = dict(ref)
+    res_cmp = dict(resumed)
+    ref_meta = dict(ref_cmp.pop("metadata"))
+    res_meta = dict(res_cmp.pop("metadata"))
+    ref_meta.pop("timestamp_utc")
+    res_meta.pop("timestamp_utc")
+    assert res_meta == ref_meta
+    assert json.dumps(res_cmp, sort_keys=True) == json.dumps(ref_cmp, sort_keys=True)
+
+    # 4. Incompatible config, dataset hash, git SHA, schema version, and corrupted partial checkpoint MUST fail
+    bad_cfg = dict(mini_cfg, n_bootstrap=31)
+    with pytest.raises(ValueError, match="config_sha256"):
+        run_exp_f_001.run_experiment(bad_cfg, bugs, emp, ds_meta, checkpoint_dir=ckpt_dir, resume=True, git_sha_override="sha_test")
+    with pytest.raises(ValueError, match="dataset_metadata_sha256"):
+        run_exp_f_001.run_experiment(mini_cfg, bugs, emp, {"synthetic_hash": "CHANGED"}, checkpoint_dir=ckpt_dir, resume=True, git_sha_override="sha_test")
+    with pytest.raises(ValueError, match="git_sha"):
+        run_exp_f_001.run_experiment(mini_cfg, bugs, emp, ds_meta, checkpoint_dir=ckpt_dir, resume=True, git_sha_override="sha_other")
+
+    bad_s0 = tmp_path / "ckpts_partial"
+    bad_s0.mkdir()
+    (bad_s0 / "manifest.json").write_text((ckpt_dir / "manifest.json").read_text(encoding="utf-8"), encoding="utf-8")
+    p_s0 = json.loads((ckpt_dir / "scenario_S0_clean_reference.json").read_text(encoding="utf-8"))
+    p_s0["status"] = "partial"
+    (bad_s0 / "scenario_S0_clean_reference.json").write_text(json.dumps(p_s0), encoding="utf-8")
+    with pytest.raises(ValueError, match="partial"):
+        run_exp_f_001.run_experiment(mini_cfg, bugs, emp, ds_meta, checkpoint_dir=bad_s0, resume=True, git_sha_override="sha_test")
+
+    # 5. Atomic write failure MUST preserve existing valid file and remove temp file
+    target = tmp_path / "safe.json"
+    run_exp_f_001._atomic_write_json(target, {"ok": 1})
+
+    def _boom(_src, _dst):
+        raise OSError("simulated disk error on replace")
+
+    monkeypatch.setattr(run_exp_f_001.os, "replace", _boom)
+    with pytest.raises(OSError, match="simulated disk error"):
+        run_exp_f_001._atomic_write_json(target, {"ok": 2})
+    assert json.loads(target.read_text(encoding="utf-8")) == {"ok": 1}
+    assert list(tmp_path.glob("*.tmp")) == []

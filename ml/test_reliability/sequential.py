@@ -21,7 +21,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import math
 
-from scipy.stats import beta as beta_dist
+from scipy.special import betaincinv
 
 
 @dataclass(frozen=True)
@@ -162,14 +162,43 @@ class SequentialReliabilityEstimator:
         delta2 = val - self._rt_mean
         self._rt_m2 += delta * delta2
 
+    def clone(self) -> "SequentialReliabilityEstimator":
+        """Return an independent copy with identical scalar state (zero mutable sharing)."""
+        copy_obj = object.__new__(self.__class__)
+        copy_obj._prior_p = self._prior_p
+        copy_obj._kappa = self._kappa
+        copy_obj._decay = self._decay
+        copy_obj._ci_level = self._ci_level
+        copy_obj._alpha = self._alpha
+        copy_obj._beta = self._beta
+        copy_obj._n_obs = self._n_obs
+        copy_obj._n_flaky = self._n_flaky
+        copy_obj._n_det_fail = self._n_det_fail
+        copy_obj._rt_count = self._rt_count
+        copy_obj._rt_mean = self._rt_mean
+        copy_obj._rt_m2 = self._rt_m2
+        return copy_obj
+
+    def posterior_key(self) -> tuple[float, float, float, int, int, int]:
+        """Return immutable identity of all fields affecting Beta posterior bounds & tier."""
+        return (
+            self._alpha,
+            self._beta,
+            self._ci_level,
+            self._n_obs,
+            self._n_flaky,
+            self._n_det_fail,
+        )
+
     def estimate(self) -> ReliabilityEstimate:
         """Return posterior mean `Q(t)`, exact credible interval, evidence tier, and runtime stats."""
         total = self._alpha + self._beta
         q_mean = self._alpha / total
         p_flaky = 1.0 - q_mean
         tail = 0.5 * (1.0 - self._ci_level)
-        q_lo = float(beta_dist.ppf(tail, self._alpha, self._beta))
-        q_hi = float(beta_dist.ppf(1.0 - tail, self._alpha, self._beta))
+        # Equivalent to `scipy.stats.beta.ppf` without scalar Python dispatch overhead
+        q_lo = float(betaincinv(self._alpha, self._beta, tail))
+        q_hi = float(betaincinv(self._alpha, self._beta, 1.0 - tail))
 
         if self._rt_count == 0:
             rt_mean = None

@@ -28,7 +28,104 @@ from ml.common.metrics import adaptive_expected_calibration_error, safe_log_loss
 from ml.common.stats import holm_bonferroni_adjust, paired_comparison_stats
 from ml.failure_analysis.triage import PolicyConfig, VALID_CLASSES, run_build_triage
 from ml.test_ranking.two_stage import CandidateArchRecord, rank_two_stage
-from ml.test_reliability.sequential import SequentialReliabilityEstimator
+from ml.test_reliability.sequential import ReliabilityEstimate, SequentialReliabilityEstimator
+
+
+class EvalCache:
+    """Explicit, non-global cache of strictly immutable pre-execution artifacts & estimator prototypes.
+
+    Isolation invariants:
+    - Every key includes ALL parameters affecting the cached output.
+    - Never returns a cached mutable `SequentialReliabilityEstimator`; callers receive `.clone()`.
+    - `ReliabilityEstimate` is a frozen dataclass; `ordered_tests` is a `tuple`; coverer sets are `frozenset`.
+    """
+
+    def __init__(self) -> None:
+        self._prior_by_test: dict[
+            tuple[str, tuple[bool, ...], float, float, float, float],
+            tuple[SequentialReliabilityEstimator, ReliabilityEstimate, tuple[float, float, float, int, int, int]],
+        ] = {}
+        self._static_meta: dict[
+            tuple[CandidateArchRecord, ...],
+            tuple[dict[str, float], float, frozenset[str], frozenset[str] | None],
+        ] = {}
+        self._orders: dict[tuple[object, ...], tuple[str, ...]] = {}
+
+    def get_static_meta(
+        self, candidates: tuple[CandidateArchRecord, ...]
+    ) -> tuple[dict[str, float], float, frozenset[str], frozenset[str] | None]:
+        cached = self._static_meta.get(candidates)
+        if cached is not None:
+            durations_ro, suite_dur, changed_coverers, sole_coverers = cached
+            return dict(durations_ro), suite_dur, changed_coverers, sole_coverers
+        durations = {c.test_name: max(c.duration_seconds, 1e-3) for c in candidates}
+        suite_dur = sum(durations.values())
+        changed_coverers = frozenset(c.test_name for c in candidates if c.static_relevance > 0.0)
+        sole_raw = compute_static_sole_coverers(candidates)
+        sole_coverers = frozenset(sole_raw) if sole_raw is not None else None
+        self._static_meta[candidates] = (dict(durations), suite_dur, changed_coverers, sole_coverers)
+        return durations, suite_dur, changed_coverers, sole_coverers
+
+    def get_prior_test_state(
+        self,
+        test_name: str,
+        history: tuple[bool, ...],
+        prior_strength_kappa: float,
+        recency_decay: float,
+        global_prior_flaky_rate: float,
+        ci_level: float,
+    ) -> tuple[SequentialReliabilityEstimator, ReliabilityEstimate, tuple[float, float, float, int, int, int]]:
+        key = (test_name, history, prior_strength_kappa, recency_decay, global_prior_flaky_rate, ci_level)
+        cached = self._prior_by_test.get(key)
+        if cached is not None:
+            proto, snap, pkey = cached
+            return proto.clone(), snap, pkey
+        est = SequentialReliabilityEstimator(
+            prior_flaky_prob=global_prior_flaky_rate,
+            prior_strength_kappa=prior_strength_kappa,
+            decay=recency_decay,
+            ci_level=ci_level,
+        )
+        for is_flaky_obs in history:
+            est.update_flaky_observation(bool(is_flaky_obs))
+        snap = est.estimate()
+        pkey = est.posterior_key()
+        self._prior_by_test[key] = (est.clone(), snap, pkey)
+        return est, snap, pkey
+
+    def get_ordered_tests(
+        self,
+        candidates: tuple[CandidateArchRecord, ...],
+        policy_name: str,
+        q_mean_map: dict[str, float],
+        seed: int,
+        p5_two_stage_config: Mapping[str, Any] | None,
+    ) -> tuple[str, ...]:
+        if policy_name == "P1_punitive_iq_no_rerun":
+            q_key = tuple(sorted(q_mean_map.items()))
+            key: tuple[object, ...] = ("P1", candidates, q_key)
+        elif policy_name == "P5_combined_twostage_nonpunitive":
+            p5_cfg = dict(DEFAULT_P5_TWO_STAGE_CONFIG)
+            if p5_two_stage_config:
+                p5_cfg.update(p5_two_stage_config)
+            p5_key = tuple(sorted((str(k), repr(v)) for k, v in p5_cfg.items()))
+            key = ("P5", candidates, int(seed), p5_key)
+        else:
+            key = ("flat", candidates)
+        cached = self._orders.get(key)
+        if cached is not None:
+            return cached
+        ordered = tuple(
+            _rank_for_policy(
+                candidates,
+                policy_name,
+                q_mean_map,
+                seed=seed,
+                p5_two_stage_config=p5_two_stage_config,
+            )
+        )
+        self._orders[key] = ordered
+        return ordered
 
 SCENARIO_FAMILIES = ("S0", "S1", "S2", "S3", "S4", "S5", "S6", "S7")
 SCENARIO_NAMES = (
@@ -329,44 +426,67 @@ def evaluate_episode_policy(
     ci_level: float = 0.90,
     seed: int = 42,
     p5_two_stage_config: Mapping[str, Any] | None = None,
+    eval_cache: EvalCache | None = None,
 ) -> dict[str, object]:
     """Run one policy causally on one simulated episode and return exact metrics.
 
     Oracle-leakage guarantee: `bug.fault_tests` is NEVER read before `run_build_triage` finishes.
+    When `eval_cache` is supplied, immutable prior snapshots, coverer sets, ranked test tuples,
+    and unchanged post-build Beta posteriors are reused with independent cloned estimators.
     """
-    durations = {c.test_name: max(c.duration_seconds, 1e-3) for c in bug.candidates}
-    suite_dur = sum(durations.values())
+    if eval_cache is not None:
+        durations_cached, suite_dur, changed_coverers, sole_coverers = eval_cache.get_static_meta(bug.candidates)
+        durations = durations_cached
+    else:
+        durations = {c.test_name: max(c.duration_seconds, 1e-3) for c in bug.candidates}
+        suite_dur = sum(durations.values())
+        changed_coverers = frozenset(c.test_name for c in bug.candidates if c.static_relevance > 0.0)
+        sole_raw = compute_static_sole_coverers(bug.candidates)
+        sole_coverers = frozenset(sole_raw) if sole_raw is not None else None
+
     primary_cap = suite_dur * primary_budget_frac
     rerun_cap = suite_dur * rerun_budget_frac
 
     estimators: dict[str, SequentialReliabilityEstimator] = {}
-    rel_map = {}
+    rel_map: dict[str, ReliabilityEstimate] = {}
     q_mean_map: dict[str, float] = {}
+    prior_keys: dict[str, tuple[float, float, float, int, int, int]] = {}
     for c in bug.candidates:
-        est = SequentialReliabilityEstimator(
-            prior_flaky_prob=global_prior_flaky_rate,
-            prior_strength_kappa=prior_strength_kappa,
-            decay=recency_decay,
-            ci_level=ci_level,
-        )
-        # Strictly chronological replay (oldest -> newest) so `decay < 1.0` tracks drift accurately!
-        for is_flaky_obs in episode.prior_history[c.test_name]:
-            est.update_flaky_observation(bool(is_flaky_obs))
-        snap = est.estimate()
+        hist = episode.prior_history[c.test_name]
+        if eval_cache is not None:
+            est, snap, pkey = eval_cache.get_prior_test_state(
+                c.test_name, hist, prior_strength_kappa, recency_decay, global_prior_flaky_rate, ci_level
+            )
+        else:
+            est = SequentialReliabilityEstimator(
+                prior_flaky_prob=global_prior_flaky_rate,
+                prior_strength_kappa=prior_strength_kappa,
+                decay=recency_decay,
+                ci_level=ci_level,
+            )
+            # Strictly chronological replay (oldest -> newest) so `decay < 1.0` tracks drift accurately!
+            for is_flaky_obs in hist:
+                est.update_flaky_observation(bool(is_flaky_obs))
+            snap = est.estimate()
+            pkey = est.posterior_key()
         estimators[c.test_name] = est
         rel_map[c.test_name] = snap
         q_mean_map[c.test_name] = snap.q_reliability_mean
+        prior_keys[c.test_name] = pkey
 
-    ordered = _rank_for_policy(
-        bug.candidates,
-        cfg.policy_name,
-        q_mean_map,
-        seed=seed,
-        p5_two_stage_config=p5_two_stage_config,
-    )
-    changed_coverers = {c.test_name for c in bug.candidates if c.static_relevance > 0.0}
-    # Pre-execution static/coverage sole coverers ONLY (None when coverage unavailable!)
-    sole_coverers = compute_static_sole_coverers(bug.candidates)
+    if eval_cache is not None:
+        ordered_tuple = eval_cache.get_ordered_tests(
+            bug.candidates, cfg.policy_name, q_mean_map, seed=seed, p5_two_stage_config=p5_two_stage_config
+        )
+        ordered: Sequence[str] = ordered_tuple
+    else:
+        ordered = _rank_for_policy(
+            bug.candidates,
+            cfg.policy_name,
+            q_mean_map,
+            seed=seed,
+            p5_two_stage_config=p5_two_stage_config,
+        )
 
     def _rerun_fn(tname: str, attempt: int) -> bool:
         seq = episode.rerun_outcomes_table.get(tname, ())
@@ -432,7 +552,11 @@ def evaluate_episode_policy(
 
     cov_by_tier: dict[str, list[float]] = {}
     for c in bug.candidates:
-        post = estimators[c.test_name].estimate()
+        est_post = estimators[c.test_name]
+        if eval_cache is not None and est_post.posterior_key() == prior_keys[c.test_name]:
+            post = rel_map[c.test_name]
+        else:
+            post = est_post.estimate()
         ql = episode.q_latent[c.test_name]
         hit = 1.0 if (post.q_ci_low <= ql <= post.q_ci_high) else 0.0
         cov_by_tier.setdefault(post.evidence_tier, []).append(hit)
@@ -493,6 +617,7 @@ def tune_lopo_policy_thresholds(
     loss_weights: Mapping[str, float] | None = None,
     p5_two_stage_config: Mapping[str, Any] | None = None,
     seed: int = 42,
+    eval_cache: EvalCache | None = None,
 ) -> tuple[float, float]:
     """Select `(p_flaky_thr, uncertainty_thr)` strictly on non-held-out projects.
 
@@ -539,6 +664,7 @@ def tune_lopo_policy_thresholds(
                         ci_level=ci_level,
                         seed=seed,
                         p5_two_stage_config=p5_two_stage_config,
+                        eval_cache=eval_cache,
                     )
                     loss = (
                         weights["false_suppression_rate"] * float(m["false_suppression_rate"])

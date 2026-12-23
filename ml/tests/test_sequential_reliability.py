@@ -83,3 +83,47 @@ def test_adaptive_ece_bss_log_loss_and_temperature_scaling() -> None:
     assert "log_loss" in res.pooled_metrics_at_05
     assert np.all((res.oof_flaky_probs >= 0.0) & (res.oof_flaky_probs <= 1.0))
 
+
+def test_betaincinv_exact_equivalence_and_clone_isolation() -> None:
+    import math
+    from scipy.special import betaincinv
+    from scipy.stats import beta as beta_dist
+
+    probs = [-0.1, 0.0, 1e-12, 0.025, 0.05, 0.5, 0.95, 0.975, 1.0 - 1e-12, 1.0, 1.1, float("nan")]
+    params = [
+        (1e-3, 1e-3), (1e-3, 100.0), (100.0, 1e-3), (0.1825, 4.8175),
+        (1.0, 1.0), (500.0, 50.0), (1e6, 1e2), (0.0, 1.0), (1.0, 0.0),
+        (-1.0, 2.0), (float("nan"), 1.0), (float("inf"), 1.0),
+    ]
+    for a, b in params:
+        for q in probs:
+            ref = float(beta_dist.ppf(q, a, b))
+            got = float(betaincinv(a, b, q))
+            if math.isnan(ref):
+                assert math.isnan(got)
+            else:
+                assert got == ref
+
+    # Array equivalence
+    arr_a = np.array([1.0, 10.0, 50.0])
+    arr_b = np.array([1.0, 2.0, 5.0])
+    arr_q = np.array([0.05, 0.5, 0.95])
+    np.testing.assert_array_equal(betaincinv(arr_a, arr_b, arr_q), beta_dist.ppf(arr_q, arr_a, arr_b))
+
+    # Clone isolation: mutating clone MUST NOT affect original or vice versa
+    orig = SequentialReliabilityEstimator(prior_flaky_prob=0.05, prior_strength_kappa=5.0, decay=0.95)
+    orig.update_flaky_observation(False)
+    orig.update_flaky_observation(True)
+    orig.update_duration(0.25)
+    snap_before = orig.estimate()
+    key_before = orig.posterior_key()
+
+    cloned = orig.clone()
+    cloned.update_flaky_observation(True)
+    cloned.update_rerun_pair(True, True, duration_seconds=9.9)
+    assert orig.estimate() == snap_before
+    assert orig.posterior_key() == key_before
+    assert cloned.posterior_key() != key_before
+    assert cloned.estimate().n_deterministic_fail_events == 1
+    assert orig.estimate().n_deterministic_fail_events == 0
+
