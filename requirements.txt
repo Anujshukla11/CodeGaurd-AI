@@ -1,13 +1,18 @@
-# CodeGuard AI M1-M2 core Python dependencies (verified on Python 3.10.5)
-# Additional ML/backend packages (e.g., lightgbm, shap, fastapi) will be added when their milestones begin.
+# CodeGuard AI core Python dependencies (verified on Python 3.10.5)
+fastapi==0.162.5
 gitpython==3.2.1
 networkx==3.4.2
 numpy==2.2.6
 pandas==2.3.3
 pyarrow==25.0.1
-pytest==9.2.0
 pyyaml==6.0.5
+python-multipart==0.0.32
 scikit-learn==1.7.2
 scipy==1.15.3
 tree-sitter==0.26.1
 tree-sitter-java==0.23.5
+uvicorn==0.54.0
+
+# Dev / test dependencies
+httpx==0.29.0
+pytest==9.2.0

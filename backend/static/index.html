@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CodeGuard AI — Java Change-Impact Analyzer</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">CG</span>
+        <div>
+          <h1>CodeGuard AI</h1>
+          <p class="subtitle">Deterministic Java Repository Analysis, Change-Impact &amp; Test Recommendations</p>
+        </div>
+      </div>
+      <div class="mode-badges">
+        <span class="pill pill-ok">No LLM / API Key Required</span>
+        <span class="pill pill-neutral">Localhost Only</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Step 1: Repository Input -->
+    <section class="card" id="step-repo">
+      <div class="section-head">
+        <h2><span class="step-num">1</span> Load Java Repository</h2>
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab active" data-tab="path" role="tab" aria-selected="true">Local Folder Path</button>
+          <button type="button" class="tab" data-tab="upload" role="tab" aria-selected="false">Upload ZIP Archive</button>
+        </div>
+      </div>
+
+      <div id="tab-path" class="tab-panel active">
+        <form id="form-path" class="inline-form">
+          <label class="sr-only" for="input-repo-path">Local repository path</label>
+          <input id="input-repo-path" type="text" placeholder="C:\path\to\your-java-project" autocomplete="off" required />
+          <button type="submit" id="btn-analyze-path" class="btn btn-primary">Analyze Repository</button>
+        </form>
+        <p class="hint">Points directly to a local Java directory. Skips <code>.git</code>, <code>target</code>, <code>build</code>, and <code>node_modules</code>.</p>
+      </div>
+
+      <div id="tab-upload" class="tab-panel hidden">
+        <form id="form-upload" class="inline-form">
+          <label class="sr-only" for="input-repo-zip">Repository ZIP file</label>
+          <input id="input-repo-zip" type="file" accept=".zip,application/zip" required />
+          <button type="submit" id="btn-analyze-upload" class="btn btn-primary">Upload &amp; Analyze</button>
+        </form>
+        <p class="hint">Max 20 MB compressed, 60 MB extracted, 1,500 entries. Path traversal and symlinks are rejected.</p>
+      </div>
+
+      <div id="repo-status" class="status-box hidden" role="status" aria-live="polite"></div>
+    </section>
+
+    <!-- Step 2: Repository Overview -->
+    <section class="card hidden" id="step-overview">
+      <div class="section-head">
+        <h2><span class="step-num">2</span> Repository Overview: <span id="repo-name" class="mono"></span></h2>
+        <span id="repo-git-badge" class="pill"></span>
+      </div>
+      <div class="kpi-grid" id="repo-kpis"></div>
+      <div id="repo-warnings" class="banner banner-warn hidden"></div>
+    </section>
+
+    <!-- Step 3: Planned Change -->
+    <section class="card hidden" id="step-change">
+      <div class="section-head">
+        <h2><span class="step-num">3</span> Describe Planned Change</h2>
+      </div>
+      <form id="form-plan">
+        <label class="field-label" for="input-change">What do you plan to modify?</label>
+        <textarea id="input-change" rows="2" placeholder="e.g., Modify the authentication logic in AuthService" required></textarea>
+        <div class="controls-row">
+          <label class="control">
+            <span>Max dependency hops</span>
+            <select id="select-hops">
+              <option value="1">1 hop</option>
+              <option value="2" selected>2 hops (default)</option>
+              <option value="3">3 hops</option>
+              <option value="4">4 hops</option>
+            </select>
+          </label>
+          <label class="control checkbox">
+            <input id="check-inferred" type="checkbox" checked />
+            <span>Include inferred heuristic links (shown separately)</span>
+          </label>
+          <button type="submit" id="btn-plan" class="btn btn-primary">Analyze Impact</button>
+        </div>
+      </form>
+      <div id="plan-status" class="status-box hidden" role="status" aria-live="polite"></div>
+    </section>
+
+    <!-- Ambiguity / Clarification Box -->
+    <section class="card card-warn hidden" id="step-clarify">
+      <h2>Clarification Needed</h2>
+      <p id="clarify-message"></p>
+      <div id="clarify-candidates" class="candidate-list"></div>
+    </section>
+
+    <!-- Interactive Architecture Graph -->
+    <section class="card hidden" id="step-graph">
+      <div class="section-head">
+        <h2>Architecture &amp; Impact Graph</h2>
+        <div class="graph-toggles">
+          <label class="chip-toggle"><input type="checkbox" id="toggle-tests" checked /> Tests</label>
+          <label class="chip-toggle"><input type="checkbox" id="toggle-inferred" checked /> Inferred</label>
+          <label class="chip-toggle"><input type="checkbox" id="toggle-cochange" checked /> Co-change</label>
+        </div>
+      </div>
+      <div class="graph-legend">
+        <span><i class="dot dot-target"></i>Target</span>
+        <span><i class="dot dot-syntax"></i>Direct syntax</span>
+        <span><i class="dot dot-inferred"></i>Inferred heuristic</span>
+        <span><i class="dot dot-test"></i>Test</span>
+        <span><i class="line line-cochange"></i>Historical co-change (dashed)</span>
+      </div>
+      <div class="graph-layout">
+        <div id="graph-wrap" class="graph-wrap">
+          <svg id="arch-svg" viewBox="0 0 820 420" role="img" aria-label="Java dependency graph"></svg>
+        </div>
+        <aside id="node-inspector" class="inspector">
+          <h3>Node Details</h3>
+          <p class="muted">Click any class node to inspect its file path, coupling (Ca/Ce), and relationships.</p>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Results: Strictly Separated Evidence Sections -->
+    <section id="step-results" class="hidden">
+      <div class="card">
+        <div class="section-head">
+          <h2>Impact Analysis Results</h2>
+          <div class="export-actions">
+            <button type="button" id="btn-download-md" class="btn btn-secondary">Download Markdown</button>
+            <button type="button" id="btn-download-json" class="btn btn-secondary">Download JSON</button>
+          </div>
+        </div>
+        <div id="results-summary-bar" class="summary-bar"></div>
+        <div id="section-targets" class="result-block"></div>
+        <div id="section-syntax" class="result-block"></div>
+        <div id="section-inferred" class="result-block"></div>
+        <div id="section-cochange" class="result-block"></div>
+      </div>
+
+      <div class="card">
+        <h2>Recommended Tests</h2>
+        <div id="section-tests"></div>
+        <div id="section-test-notes" class="muted-list"></div>
+      </div>
+
+      <div class="card">
+        <h2>Limitations &amp; Uncertainty</h2>
+        <ul id="section-limitations" class="bullet-list"></ul>
+        <details class="report-details">
+          <summary>Preview Consolidated Markdown Report</summary>
+          <pre id="raw-markdown" class="code-preview"></pre>
+        </details>
+      </div>
+    </section>
+
+    <section class="card empty-state" id="empty-hint">
+      <p>Load a local Java repository or upload a ZIP archive above to inspect its structure, analyze a planned change, and review evidence-backed test recommendations.</p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>CodeGuard AI · Static analysis &amp; deterministic planning · Never claims guaranteed absence of regressions</span>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
+
