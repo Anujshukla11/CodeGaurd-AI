@@ -34,6 +34,7 @@ testpaths = [
     "tests",
     "repository_analyzer/tests",
     "architecture_intelligence/tests",
+    "change_planner/tests",
     "ml/tests",
     "benchmark/tests",
 ]
