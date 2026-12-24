@@ -136,7 +136,7 @@ Running `python -m change_planner demo/sample_java_app --change "Modify token ve
 - **Static summary:** `15` Java files, `10` production classes, `5` test classes, `33` class edges, `0` co-change edges (`git=False`).
 - **Matched target (`0.98`, `high`):** `com.shop.auth.AuthService` — baseline structural risk proxy `0.44` (`Ca=1, Ce=2`, max cyclomatic complexity proxy `5`).
 - **Direct syntax dependents (`syntax_direct`):**
-  - `com.shop.auth.AuthController` (hop `1`, `direct_dependent`): `AuthService <-[calls/field_type/instantiates/param_type]- AuthController`
+  - `com.shop.auth.AuthController` (hop `1`, `direct_dependent`): `AuthService <-[calls/field_type/param_type]- AuthController`
   - `com.shop.order.OrderService` (hop `2`, `indirect_dependent`): via `AuthController`
 - **Recommended tests (`syntax_direct`):**
   1. `com.shop.auth.AuthControllerTest` (`AuthService <-[instantiates]- AuthControllerTest`)

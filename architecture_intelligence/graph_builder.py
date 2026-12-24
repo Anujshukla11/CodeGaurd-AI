@@ -40,6 +40,8 @@ _STRUCTURAL_EDGE_TYPES = frozenset(
         "param_type",
         "return_type",
         "throws_type",
+        "generic_type",
+        "test_annotation",
         "instantiates",
         "imports",
         "imports_static",

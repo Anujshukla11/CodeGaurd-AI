@@ -281,3 +281,248 @@ def test_field_receiver_mapping_resolves_this_field_and_prevents_false_collision
     assert "calls" in g["com.auth.SubHandler"]["com.auth.BaseHandler"]["edge_types"]
     assert not g.has_edge("com.auth.SubHandler", "com.auth.UnrelatedValidator")
 
+
+def test_instantiates_distinguished_from_signature_and_generic_types() -> None:
+    files = [
+        parse_java_source("package com.shop;\npublic class Owner {}\n", "src/main/java/com/shop/Owner.java"),
+        parse_java_source("package com.shop;\npublic class Pet {}\n", "src/main/java/com/shop/Pet.java"),
+        parse_java_source(
+            "package com.shop;\nimport java.util.List;\nimport java.util.Map;\n"
+            "public interface OwnerRepo {\n"
+            "  List<Owner> findAll(Map<String, List<Owner>> filter);\n"
+            "}\n",
+            "src/main/java/com/shop/OwnerRepo.java",
+        ),
+        parse_java_source(
+            "package com.shop;\nimport java.util.ArrayList;\nimport java.util.List;\n"
+            "public class OwnerFactory {\n"
+            "  public Owner create(Owner template) {\n"
+            "    List<Pet> pets = new ArrayList<Pet>();\n"
+            "    return new Owner();\n"
+            "  }\n"
+            "}\n",
+            "src/main/java/com/shop/OwnerFactory.java",
+        ),
+        parse_java_source(
+            "package com.shop;\npublic class OwnerViewer {\n"
+            "  public Owner echo(Owner o) { return o; }\n"
+            "}\n",
+            "src/main/java/com/shop/OwnerViewer.java",
+        ),
+    ]
+
+    # Backward compatibility: referenced_types still contains signature types
+    repo_m = files[2].classes[0].methods[0]
+    assert "Owner" in repo_m.referenced_types
+    assert repo_m.instantiated_types == ()
+    assert "Owner" in repo_m.generic_arg_types
+
+    g = build_dependency_graph(files)
+
+    repo_edge = g["com.shop.OwnerRepo"]["com.shop.Owner"]
+    assert "instantiates" not in repo_edge["edge_types"]
+    assert "generic_type" in repo_edge["edge_types"]
+    assert "param_type" in repo_edge["edge_types"]
+    assert "return_type" in repo_edge["edge_types"]
+
+    viewer_edge = g["com.shop.OwnerViewer"]["com.shop.Owner"]
+    assert "instantiates" not in viewer_edge["edge_types"]
+    assert "param_type" in viewer_edge["edge_types"]
+    assert "return_type" in viewer_edge["edge_types"]
+
+    factory_owner = g["com.shop.OwnerFactory"]["com.shop.Owner"]
+    assert "instantiates" in factory_owner["edge_types"]
+    assert "param_type" in factory_owner["edge_types"]
+    assert "return_type" in factory_owner["edge_types"]
+
+    # `new ArrayList<Pet>()` instantiates ArrayList, NOT Pet (Pet is a generic argument)
+    factory_pet = g["com.shop.OwnerFactory"]["com.shop.Pet"]
+    assert "instantiates" not in factory_pet["edge_types"]
+    assert "generic_type" in factory_pet["edge_types"]
+
+
+def test_spring_test_annotation_class_literals_isolated_and_filtered() -> None:
+    files = [
+        parse_java_source("package com.web;\npublic class OwnerController {}\n", "src/main/java/com/web/OwnerController.java"),
+        parse_java_source("package com.web;\npublic class PetController {}\n", "src/main/java/com/web/PetController.java"),
+        parse_java_source("package com.web;\npublic class PetTypeFormatter {}\n", "src/main/java/com/web/PetTypeFormatter.java"),
+        parse_java_source("package com.web;\npublic class SecretFilter {}\n", "src/main/java/com/web/SecretFilter.java"),
+        parse_java_source("package com.web;\npublic class UnrelatedTarget {}\n", "src/main/java/com/web/UnrelatedTarget.java"),
+        parse_java_source(
+            "package com.web;\n"
+            "import org.junit.jupiter.api.Test;\n"
+            "import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;\n"
+            "@WebMvcTest(OwnerController.class)\n"
+            "class DirectSliceTests { @Test void ok() {} }\n",
+            "src/test/java/com/web/DirectSliceTests.java",
+        ),
+        parse_java_source(
+            "package com.web;\n"
+            "import org.junit.jupiter.api.Test;\n"
+            "import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;\n"
+            "import org.springframework.context.annotation.ComponentScan;\n"
+            "import org.springframework.context.annotation.FilterType;\n"
+            "@WebMvcTest(value = PetController.class,\n"
+            "  includeFilters = @ComponentScan.Filter(value = PetTypeFormatter.class, type = FilterType.ASSIGNABLE_TYPE),\n"
+            "  excludeFilters = @ComponentScan.Filter(value = SecretFilter.class, type = FilterType.ASSIGNABLE_TYPE))\n"
+            "class FilteredSliceTests { @Test void ok() {} }\n",
+            "src/test/java/com/web/FilteredSliceTests.java",
+        ),
+        parse_java_source(
+            "package com.web;\n"
+            "import org.junit.jupiter.api.Test;\n"
+            "import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;\n"
+            "@WebMvcTest({OwnerController.class, PetController.class})\n"
+            "class MultiSliceTests { @Test void ok() {} }\n",
+            "src/test/java/com/web/MultiSliceTests.java",
+        ),
+        parse_java_source(
+            "package com.web;\n"
+            "import org.junit.jupiter.api.Test;\n"
+            "import com.custom.CustomNote;\n"
+            "import com.custom.Import;\n"
+            "@CustomNote(UnrelatedTarget.class)\n"
+            "@Import(UnrelatedTarget.class)\n"
+            "class NonSpringAnnotationTests { @Test void ok() {} }\n",
+            "src/test/java/com/web/NonSpringAnnotationTests.java",
+        ),
+    ]
+
+    g = build_dependency_graph(files)
+
+    # Positional `@WebMvcTest(OwnerController.class)`
+    e_direct = g["com.web.DirectSliceTests"]["com.web.OwnerController"]
+    assert "test_annotation" in e_direct["edge_types"]
+    assert e_direct["provenance"] == "syntax_direct"
+
+    # Named `value = ...` + nested `includeFilters` included; `excludeFilters` excluded!
+    assert "test_annotation" in g["com.web.FilteredSliceTests"]["com.web.PetController"]["edge_types"]
+    assert "test_annotation" in g["com.web.FilteredSliceTests"]["com.web.PetTypeFormatter"]["edge_types"]
+    assert not g.has_edge("com.web.FilteredSliceTests", "com.web.SecretFilter")
+
+    # Array `{OwnerController.class, PetController.class}`
+    assert "test_annotation" in g["com.web.MultiSliceTests"]["com.web.OwnerController"]["edge_types"]
+    assert "test_annotation" in g["com.web.MultiSliceTests"]["com.web.PetController"]["edge_types"]
+
+    # Unrelated custom annotations & non-Spring `com.custom.Import` must NOT emit edges
+    assert not g.has_edge("com.web.NonSpringAnnotationTests", "com.web.UnrelatedTarget")
+
+
+def test_interface_extends_inheritance_generics_and_impact_propagation() -> None:
+    from repository_analyzer.dependency_graph import compute_impact_distances
+
+    files = [
+        parse_java_source("package com.repo;\npublic class Owner {}\n", "src/main/java/com/repo/Owner.java"),
+        parse_java_source("package com.repo;\npublic class User {}\n", "src/main/java/com/repo/User.java"),
+        parse_java_source(
+            "package com.repo;\npublic interface ReadService { User get(); }\n",
+            "src/main/java/com/repo/ReadService.java",
+        ),
+        parse_java_source(
+            "package com.repo;\npublic interface WriteService<T> { void save(T item); }\n",
+            "src/main/java/com/repo/WriteService.java",
+        ),
+        parse_java_source(
+            "package com.repo;\n"
+            "public interface AdminService extends ReadService, WriteService<User> {}\n",
+            "src/main/java/com/repo/AdminService.java",
+        ),
+        parse_java_source(
+            "package com.repo;\n"
+            "import org.springframework.data.jpa.repository.JpaRepository;\n"
+            "public interface OwnerRepository extends JpaRepository<Owner, Integer> {}\n",
+            "src/main/java/com/repo/OwnerRepository.java",
+        ),
+    ]
+
+    owner_repo_cls = files[5].classes[0]
+    assert owner_repo_cls.superclass is None
+    assert owner_repo_cls.interfaces == ()
+    assert owner_repo_cls.extended_interfaces == ("JpaRepository",)
+    assert "Owner" in owner_repo_cls.generic_arg_types
+
+    admin_cls = files[4].classes[0]
+    assert admin_cls.interfaces == ()
+    assert admin_cls.extended_interfaces == ("ReadService", "WriteService")
+    assert "User" in admin_cls.generic_arg_types
+
+    g = build_dependency_graph(files)
+
+    # External `JpaRepository` skipped (no dangling node), generic arg `Owner` linked accurately
+    assert not g.has_node("JpaRepository")
+    assert g["com.repo.OwnerRepository"]["com.repo.Owner"]["edge_types"] == ("generic_type",)
+    assert g["com.repo.OwnerRepository"]["com.repo.Owner"]["provenance"] == "syntax_direct"
+
+    # Internal multiple interface inheritance emits `extends` (never `implements` or `instantiates`)
+    e_read = g["com.repo.AdminService"]["com.repo.ReadService"]
+    assert "extends" in e_read["edge_types"]
+    assert "implements" not in e_read["edge_types"]
+    assert e_read["provenance"] == "syntax_direct"
+
+    e_write = g["com.repo.AdminService"]["com.repo.WriteService"]
+    assert "extends" in e_write["edge_types"]
+    assert "implements" not in e_write["edge_types"]
+    assert e_write["provenance"] == "syntax_direct"
+
+    e_user = g["com.repo.AdminService"]["com.repo.User"]
+    assert e_user["edge_types"] == ("generic_type",)
+    assert "instantiates" not in e_user["edge_types"]
+
+    # Reverse impact propagation from ReadService reaches AdminService at 1 hop
+    dists = compute_impact_distances(g, {"com.repo.ReadService"}, max_hops=2)
+    assert dists["com.repo.AdminService"] == 1
+
+
+def test_nested_classes_do_not_inherit_unused_outer_file_imports() -> None:
+    files = [
+        parse_java_source("package com.svc;\npublic class UserService { public void load() {} }\n", "src/main/java/com/svc/UserService.java"),
+        parse_java_source("package com.audit;\npublic class AuditLog { public void record() {} }\n", "src/main/java/com/audit/AuditLog.java"),
+        parse_java_source("package com.shared;\npublic class SharedConfig {}\n", "src/main/java/com/shared/SharedConfig.java"),
+        parse_java_source(
+            "package com.web;\n"
+            "import com.svc.UserService;\n"
+            "import com.audit.AuditLog;\n"
+            "import com.shared.SharedConfig;\n"
+            "public class AccountResource {\n"
+            "  private final UserService userService;\n"
+            "  private final SharedConfig config;\n"
+            "  public AccountResource(UserService userService, SharedConfig config) {\n"
+            "    this.userService = userService;\n"
+            "    this.config = config;\n"
+            "  }\n"
+            "  public void run() { userService.load(); }\n"
+            "  public static class AccountResourceException extends RuntimeException {\n"
+            "    public AccountResourceException(String message) { super(message); }\n"
+            "  }\n"
+            "  public static class AuditHook {\n"
+            "    private final AuditLog auditLog;\n"
+            "    private final SharedConfig sharedConfig;\n"
+            "    public AuditHook(AuditLog auditLog, SharedConfig sharedConfig) {\n"
+            "      this.auditLog = auditLog;\n"
+            "      this.sharedConfig = sharedConfig;\n"
+            "    }\n"
+            "    public void emit() { auditLog.record(); }\n"
+            "  }\n"
+            "}\n",
+            "src/main/java/com/web/AccountResource.java",
+        ),
+    ]
+
+    g = build_dependency_graph(files)
+    # Outer class retains its legitimate dependencies
+    assert "imports" in g["com.web.AccountResource"]["com.svc.UserService"]["edge_types"]
+    assert "imports" in g["com.web.AccountResource"]["com.shared.SharedConfig"]["edge_types"]
+    # Unrelated nested exception class must NOT inherit UserService / AuditLog / SharedConfig imports
+    assert not g.has_edge("com.web.AccountResource.AccountResourceException", "com.svc.UserService")
+    assert not g.has_edge("com.web.AccountResource.AccountResourceException", "com.audit.AuditLog")
+    assert not g.has_edge("com.web.AccountResource.AccountResourceException", "com.shared.SharedConfig")
+    # Nested class with genuine references retains AuditLog and SharedConfig, NOT UserService
+    assert "imports" in g["com.web.AccountResource.AuditHook"]["com.audit.AuditLog"]["edge_types"]
+    assert "field_type" in g["com.web.AccountResource.AuditHook"]["com.audit.AuditLog"]["edge_types"]
+    assert "imports" in g["com.web.AccountResource.AuditHook"]["com.shared.SharedConfig"]["edge_types"]
+    assert not g.has_edge("com.web.AccountResource.AuditHook", "com.svc.UserService")
+
+
+
+
+

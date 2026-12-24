@@ -8,6 +8,7 @@ import re
 
 import networkx as nx
 
+from repository_analyzer.framework_refs import extract_spring_test_annotation_targets
 from repository_analyzer.models import JavaClass, JavaFileInfo
 
 logger = logging.getLogger(__name__)
@@ -139,6 +140,58 @@ def _add_typed_edge(
         )
 
 
+def _collect_class_reference_tokens(cls: JavaClass) -> tuple[set[str], set[str]]:
+    """Collect simple/qualified type tokens and bare call names actually used by `cls`."""
+    type_tokens: set[str] = set()
+    bare_calls: set[str] = set()
+
+    def _add_type(expr: str | None) -> None:
+        if not expr:
+            return
+        type_tokens.add(expr)
+        for tok in _split_type_tokens(expr):
+            type_tokens.add(tok)
+
+    _add_type(cls.superclass)
+    for item in (*cls.interfaces, *cls.extended_interfaces, *cls.field_types, *cls.generic_arg_types):
+        _add_type(item)
+    for _, _, lit_type in cls.annotation_class_literals:
+        _add_type(lit_type)
+    for method in cls.methods:
+        _add_type(method.return_type)
+        for item in (
+            *method.parameter_types,
+            *method.thrown_types,
+            *method.instantiated_types,
+            *method.generic_arg_types,
+            *method.referenced_types,
+        ):
+            _add_type(item)
+        for call in method.calls:
+            if "." in call:
+                recv, mname = call.rsplit(".", 1)
+                if recv not in ("this", "super"):
+                    _add_type(recv)
+                bare_calls.add(mname)
+            else:
+                bare_calls.add(call)
+    return type_tokens, bare_calls
+
+
+def _nested_class_uses_import(
+    imp: str,
+    type_tokens: set[str],
+    bare_calls: set[str],
+    is_static_member: bool = False,
+) -> bool:
+    """Return True if a nested class genuinely references `imp` (or its static member)."""
+    imp_simple = imp.rsplit(".", 1)[-1]
+    if is_static_member:
+        parent_simple = imp.rsplit(".", 1)[0].rsplit(".", 1)[-1] if "." in imp else ""
+        return (imp_simple in bare_calls) or (parent_simple in type_tokens)
+    return (imp in type_tokens) or (imp_simple in type_tokens)
+
+
 def build_dependency_graph(
     parsed_files: list[JavaFileInfo],
     include_wildcard_imports: bool = False,
@@ -188,13 +241,24 @@ def build_dependency_graph(
         resolved_supertypes: set[str] = set()
         own_method_names = {m.name for m in cls.methods}
 
-        # 1. Explicit imports (and optional wildcard imports — disabled by default to avoid cliques)
+        is_nested = "." in cls.name
+        nested_type_tokens, nested_bare_calls = (
+            _collect_class_reference_tokens(cls) if is_nested else (set(), set())
+        )
+
+        # 1. Explicit imports (and optional wildcard imports — disabled by default to avoid cliques).
+        # Nested classes only receive file-level import edges when they actually reference the type.
         for imp in f_info.imports:
             if imp.endswith(".*"):
                 pkg = imp[:-2]
                 for target in by_package.get(pkg, ()):
                     imported_or_pkg_targets.add(target.qualified_name)
-                    if include_wildcard_imports:
+                    if include_wildcard_imports and (
+                        not is_nested
+                        or _nested_class_uses_import(
+                            target.qualified_name, nested_type_tokens, nested_bare_calls
+                        )
+                    ):
                         _add_typed_edge(
                             graph,
                             qname,
@@ -204,15 +268,21 @@ def build_dependency_graph(
                             provenance="package_wildcard",
                         )
             elif imp in by_qualified:
-                imported_or_pkg_targets.add(imp)
-                _add_typed_edge(graph, qname, imp, "imports", 0.85, provenance="syntax_direct")
+                if not is_nested or _nested_class_uses_import(
+                    imp, nested_type_tokens, nested_bare_calls
+                ):
+                    imported_or_pkg_targets.add(imp)
+                    _add_typed_edge(graph, qname, imp, "imports", 0.85, provenance="syntax_direct")
             else:
                 parent_cls = imp.rsplit(".", 1)[0] if "." in imp else ""
                 if parent_cls in by_qualified:
-                    imported_or_pkg_targets.add(parent_cls)
-                    _add_typed_edge(
-                        graph, qname, parent_cls, "imports_static", 0.85, provenance="syntax_direct"
-                    )
+                    if not is_nested or _nested_class_uses_import(
+                        imp, nested_type_tokens, nested_bare_calls, is_static_member=True
+                    ):
+                        imported_or_pkg_targets.add(parent_cls)
+                        _add_typed_edge(
+                            graph, qname, parent_cls, "imports_static", 0.85, provenance="syntax_direct"
+                        )
 
         for peer in by_package.get(cls.package, ()):
             if peer.qualified_name != qname:
@@ -237,7 +307,18 @@ def build_dependency_graph(
                     graph, qname, target_qname, "implements", 0.95, provenance="syntax_direct"
                 )
 
-        # 3. Structural field-type edges
+        # Interfaces extend interfaces (distinct from class `implements` semantics)
+        for ext_iface in cls.extended_interfaces:
+            for target_qname in _resolve_target_class(
+                ext_iface, f_info, by_qualified, by_package, by_simple
+            ):
+                imported_or_pkg_targets.add(target_qname)
+                resolved_supertypes.add(target_qname)
+                _add_typed_edge(
+                    graph, qname, target_qname, "extends", 1.0, provenance="syntax_direct"
+                )
+
+        # 3. Structural field-type & class generic type-argument edges
         for ftype in cls.field_types:
             for target_qname in _resolve_target_class(
                 ftype, f_info, by_qualified, by_package, by_simple
@@ -245,6 +326,25 @@ def build_dependency_graph(
                 imported_or_pkg_targets.add(target_qname)
                 _add_typed_edge(
                     graph, qname, target_qname, "field_type", 0.95, provenance="syntax_direct"
+                )
+
+        for gtype in cls.generic_arg_types:
+            for target_qname in _resolve_target_class(
+                gtype, f_info, by_qualified, by_package, by_simple
+            ):
+                imported_or_pkg_targets.add(target_qname)
+                _add_typed_edge(
+                    graph, qname, target_qname, "generic_type", 0.85, provenance="syntax_direct"
+                )
+
+        # Framework-isolated test annotation class-literal references (e.g. `@WebMvcTest(Foo.class)`)
+        for ann_target in extract_spring_test_annotation_targets(cls, f_info.imports):
+            for target_qname in _resolve_target_class(
+                ann_target, f_info, by_qualified, by_package, by_simple
+            ):
+                imported_or_pkg_targets.add(target_qname)
+                _add_typed_edge(
+                    graph, qname, target_qname, "test_annotation", 0.95, provenance="syntax_direct"
                 )
 
         # Pre-index supertype method (name, arity) for override edge detection
@@ -295,13 +395,23 @@ def build_dependency_graph(
                         graph, qname, target_qname, "throws_type", 0.8, provenance="syntax_direct"
                     )
 
-            for tname in method.referenced_types:
+            # Genuine object creation (`new Foo()`) only — never signature/generic references.
+            for tname in method.instantiated_types:
                 for target_qname in _resolve_target_class(
                     tname, f_info, by_qualified, by_package, by_simple
                 ):
                     imported_or_pkg_targets.add(target_qname)
                     _add_typed_edge(
                         graph, qname, target_qname, "instantiates", 0.9, provenance="syntax_direct"
+                    )
+
+            for gtype in method.generic_arg_types:
+                for target_qname in _resolve_target_class(
+                    gtype, f_info, by_qualified, by_package, by_simple
+                ):
+                    imported_or_pkg_targets.add(target_qname)
+                    _add_typed_edge(
+                        graph, qname, target_qname, "generic_type", 0.85, provenance="syntax_direct"
                     )
 
             # Pass 1: resolve explicit receivers (this, super, this.<field>, <Class>, <field>)
@@ -405,6 +515,9 @@ def compute_impact_distances(
     while queue:
         current, dist = queue.popleft()
         if dist >= max_hops:
+            continue
+        # Do not traverse *through* test nodes into unrelated production classes.
+        if dist > 0 and bool(graph.nodes[current].get("is_test_class")):
             continue
         for dependent in graph.predecessors(current):
             if dependent in distances:

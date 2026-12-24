@@ -181,6 +181,11 @@ def analyze_change_impact(
 
         if dist >= max_hops:
             continue
+        # Separate production impact propagation from test mapping:
+        # test nodes are recorded as impacted candidates, but must never act as
+        # intermediate bridges introducing unrelated production (or test) classes.
+        if dist > 0 and bool(cg.nodes[current].get("is_test_class")):
+            continue
 
         for dependent in sorted(cg.predecessors(current)):
             edata = cg[dependent][current]
@@ -215,6 +220,9 @@ def analyze_change_impact(
     while mq:
         mcur, mdist = mq.popleft()
         if mdist >= max_hops:
+            continue
+        mcur_cls = str(mcg.nodes[mcur].get("class_qname", ""))
+        if mdist > 0 and mcur_cls and cg.has_node(mcur_cls) and bool(cg.nodes[mcur_cls].get("is_test_class")):
             continue
         for caller in sorted(mcg.predecessors(mcur)):
             if caller in method_dists:

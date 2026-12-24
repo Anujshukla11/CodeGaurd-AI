@@ -67,6 +67,8 @@ class JavaMethod:
     cyclomatic_complexity: int = 1
     calls: tuple[str, ...] = ()
     referenced_types: tuple[str, ...] = ()
+    instantiated_types: tuple[str, ...] = ()
+    generic_arg_types: tuple[str, ...] = ()
     parameter_types: tuple[str, ...] = ()
     return_type: str | None = None
     thrown_types: tuple[str, ...] = ()
@@ -94,10 +96,14 @@ class JavaClass:
     end_line: int
     superclass: str | None = None
     interfaces: tuple[str, ...] = ()
+    extended_interfaces: tuple[str, ...] = ()
     is_test_class: bool = False
     methods: tuple[JavaMethod, ...] = ()
     field_types: tuple[str, ...] = ()
     field_type_map: tuple[tuple[str, str], ...] = ()
+    generic_arg_types: tuple[str, ...] = ()
+    annotations: tuple[str, ...] = ()
+    annotation_class_literals: tuple[tuple[str, str, str], ...] = ()
 
 
 @dataclass(frozen=True)

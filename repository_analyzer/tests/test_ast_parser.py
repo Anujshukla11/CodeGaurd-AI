@@ -214,3 +214,83 @@ public class AuthController {
         "com.auth.AuthController.verify(User)",
         "com.auth.AuthController.verify(String)",
     }
+
+
+def test_source_root_classification_for_prod_test_helpers_and_nested_classes() -> None:
+    from architecture_intelligence import build_architecture_graph, compute_component_metrics, summarize_architecture_metrics
+
+    files = [
+        # 1. Helper under src/test/java without @Test or Test/IT suffix -> MUST be test!
+        parse_java_source(
+            "package com.app.domain;\n"
+            "public class BankAccountTestSamples { public static Object build() { return null; } }\n",
+            "src/test/java/com/app/domain/BankAccountTestSamples.java",
+        ),
+        # 2. Unconventionally named test helper under src/test/java -> MUST be test!
+        parse_java_source(
+            "package com.app.domain;\n"
+            "public class DomainAsserts { public static void check() {} }\n",
+            "src/test/java/com/app/domain/DomainAsserts.java",
+        ),
+        # 3. Production class under src/main/java whose name contains/ends with `Test` -> MUST be prod!
+        parse_java_source(
+            "package com.app.ab;\n"
+            "public class AbTest {\n"
+            "  public void runExperiment() {}\n"
+            "  public static class TestBucket {}\n"
+            "}\n",
+            "src/main/java/com/app/ab/AbTest.java",
+        ),
+        # 4. Production class under src/main/java with nested class -> both prod!
+        parse_java_source(
+            "package com.app.web;\n"
+            "public class OwnerResource {\n"
+            "  public static class OwnerException extends RuntimeException {}\n"
+            "}\n",
+            "src/main/java/com/app/web/OwnerResource.java",
+        ),
+        # 5. Nested class inside test file without @Test -> MUST be test!
+        parse_java_source(
+            "package com.app.web;\n"
+            "import org.junit.jupiter.api.Test;\n"
+            "public class OwnerSpec {\n"
+            "  @Test void works() {}\n"
+            "  static class FixtureBuilder {}\n"
+            "}\n",
+            "src/test/java/com/app/web/OwnerSpec.java",
+        ),
+        # 6. Non-standard layout without src/main or src/test -> fallback uses @Test / suffix!
+        parse_java_source(
+            "package com.legacy;\npublic class BillingEngine {}\n",
+            "legacy_src/com/legacy/BillingEngine.java",
+        ),
+        parse_java_source(
+            "package com.legacy;\npublic class BillingEngineTest {}\n",
+            "legacy_src/com/legacy/BillingEngineTest.java",
+        ),
+        parse_java_source(
+            "package com.legacy;\nimport org.junit.jupiter.api.Test;\n"
+            "public class BillingChecks { @Test void ok() {} }\n",
+            "legacy_src/com/legacy/BillingChecks.java",
+        ),
+    ]
+
+    by_q = {c.qualified_name: c.is_test_class for fi in files for c in fi.classes}
+    assert by_q["com.app.domain.BankAccountTestSamples"] is True
+    assert by_q["com.app.domain.DomainAsserts"] is True
+    assert by_q["com.app.ab.AbTest"] is False
+    assert by_q["com.app.ab.AbTest.TestBucket"] is False
+    assert by_q["com.app.web.OwnerResource"] is False
+    assert by_q["com.app.web.OwnerResource.OwnerException"] is False
+    assert by_q["com.app.web.OwnerSpec"] is True
+    assert by_q["com.app.web.OwnerSpec.FixtureBuilder"] is True
+    assert by_q["com.legacy.BillingEngine"] is False
+    assert by_q["com.legacy.BillingEngineTest"] is True
+    assert by_q["com.legacy.BillingChecks"] is True
+
+    # Verify downstream architecture summary counts reflect accurate prod/test split
+    arch = build_architecture_graph(files)
+    summary = summarize_architecture_metrics(arch, compute_component_metrics(arch))
+    assert summary["num_prod_classes"] == 5
+    assert summary["num_test_classes"] == 6
+

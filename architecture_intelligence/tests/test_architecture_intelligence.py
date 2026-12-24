@@ -292,3 +292,73 @@ def test_three_distinct_risk_models_report_separate_signals_and_missing_inputs()
     assert 0.0 <= chg_risk.score <= 1.0
     assert 0.0 <= prop_risk.score <= 1.0
 
+
+def test_reverse_impact_never_bridges_through_test_nodes_into_production() -> None:
+    from repository_analyzer.dependency_graph import compute_impact_distances
+
+    files = [
+        parse_java_source(
+            "package com.app.svc;\npublic class ProdA { public void core() {} }\n",
+            "src/main/java/com/app/svc/ProdA.java",
+        ),
+        parse_java_source(
+            "package com.app.web;\n"
+            "import com.app.svc.ProdA;\n"
+            "public class ProdDependent {\n"
+            "  private ProdA prodA;\n"
+            "  public void run() { prodA.core(); }\n"
+            "}\n",
+            "src/main/java/com/app/web/ProdDependent.java",
+        ),
+        parse_java_source(
+            "package com.app.api;\n"
+            "import com.app.web.ProdDependent;\n"
+            "public class ProdHop2 {\n"
+            "  private ProdDependent dep;\n"
+            "  public void serve() { dep.run(); }\n"
+            "}\n",
+            "src/main/java/com/app/api/ProdHop2.java",
+        ),
+        parse_java_source(
+            "package com.app.web;\n"
+            "import com.app.svc.ProdA;\n"
+            "import org.junit.jupiter.api.Test;\n"
+            "public class TestX {\n"
+            "  private ProdA prodA;\n"
+            "  public void helperBridge() {}\n"
+            "  @Test void verify() { prodA.core(); }\n"
+            "}\n",
+            "src/test/java/com/app/web/TestX.java",
+        ),
+        parse_java_source(
+            "package com.app.web;\n"
+            "public class ProdB {\n"
+            "  public void unrelated() { helperBridge(); }\n"
+            "}\n",
+            "src/main/java/com/app/web/ProdB.java",
+        ),
+    ]
+    arch = build_architecture_graph(files)
+    assert arch.class_graph.has_edge("com.app.web.ProdB", "com.app.web.TestX")
+    assert arch.class_graph["com.app.web.ProdB"]["com.app.web.TestX"]["provenance"] == "inferred_heuristic"
+
+    report = analyze_change_impact(
+        arch,
+        changed_classes={"com.app.svc.ProdA"},
+        changed_methods={"com.app.svc.ProdA.core()"},
+        max_hops=3,
+        include_inferred=True,
+    )
+    assert "com.app.web.ProdB" not in report.impacted_nodes
+    assert "com.app.web.TestX" in report.impacted_nodes
+    assert "com.app.web.TestX" in report.stage1_candidate_tests
+    assert report.impacted_nodes["com.app.web.ProdDependent"].distance == 1
+    assert report.impacted_nodes["com.app.api.ProdHop2"].distance == 2
+    assert not any(k.startswith("com.app.web.ProdB.") for k in report.impacted_method_keys)
+
+    dists = compute_impact_distances(arch.class_graph, {"com.app.svc.ProdA"}, max_hops=3, include_inferred_edges=True)
+    assert "com.app.web.TestX" in dists
+    assert "com.app.web.ProdB" not in dists
+    assert dists["com.app.api.ProdHop2"] == 2
+
+

@@ -417,13 +417,68 @@ def plan_change_impact(
     )
     cand_by_name = {c.test_name: c for c in candidates}
     missing_test_inputs = ("execution_duration", "reliability_history", "runtime_coverage")
+    cg = analysis.arch_graph.class_graph
+    impacted_prod_packages = {
+        analysis.component_metrics[q].package
+        for q in impacted_prod_set
+        if q in analysis.component_metrics
+    }
 
-    recommendations: list[TestRecommendation] = []
+    # Build static tie-break metadata strictly inside equal `(tier, effective_dist)` groups
+    # without modifying `ml/test_ranking/two_stage.py` (preserves research reproducibility).
+    def _has_direct_test_annotation(test_qname: str) -> bool:
+        for prod_q in impacted_prod_set:
+            if not cg.has_edge(test_qname, prod_q):
+                continue
+            edata = cg[test_qname][prod_q]
+            if (
+                str(edata.get("provenance", "")) == "syntax_direct"
+                and "test_annotation" in edata.get("edge_types", ())
+            ):
+                return True
+        return False
+
+    non_fallback_entries: list[tuple[object, bool, bool, bool]] = []
     unreached_count = 0
     for dec in ranked:
         if dec.tier_label == "unreached_fallback":
             unreached_count += 1
             continue
+        has_ann = _has_direct_test_annotation(dec.test_name)
+        is_impacted_mirror = _is_mirror_test_class(dec.test_name, impacted_prod_set)
+        test_pkg = (
+            analysis.component_metrics[dec.test_name].package
+            if dec.test_name in analysis.component_metrics
+            else ""
+        )
+        same_pkg = bool(test_pkg and test_pkg in impacted_prod_packages)
+        non_fallback_entries.append((dec, has_ann, is_impacted_mirror, same_pkg))
+
+    # Strict revised order within equal `(tier, effective_dist)` ONLY:
+    # 1. Direct `test_annotation` link to an impacted prod class
+    # 2. Mirrors an impacted prod class (no separate direct-target mirror priority)
+    # 3. Same package as an impacted prod class
+    # 4. Case-insensitive class name (qualified lowercase fallback for collisions)
+    non_fallback_entries.sort(
+        key=lambda item: (
+            item[0].tier,
+            item[0].effective_dist,
+            0 if item[1] else 1,
+            0 if item[2] else 1,
+            0 if item[3] else 1,
+            _simple(item[0].test_name).lower(),
+            item[0].test_name.lower(),
+        )
+    )
+
+    tie_group_counts: dict[tuple[str, int], int] = {}
+    for dec, _, _, _ in non_fallback_entries:
+        gkey = (dec.tier_label, dec.effective_dist)
+        tie_group_counts[gkey] = tie_group_counts.get(gkey, 0) + 1
+    has_static_tie = any(cnt >= 2 for cnt in tie_group_counts.values())
+
+    recommendations: list[TestRecommendation] = []
+    for dec, has_ann, is_impacted_mirror, same_pkg in non_fallback_entries:
         node_all = impact_all.impacted_nodes.get(dec.test_name)
         node_syn = impact_syntax.impacted_nodes.get(dec.test_name)
         cand = cand_by_name[dec.test_name]
@@ -453,9 +508,21 @@ def plan_change_impact(
             prov = "mirror_fallback"
             reason = "Naming-convention mirror test (no static dependency edge verified — confirm manually)."
 
+        rank_num = len(recommendations) + 1
+        tie_group_size = tie_group_counts[(dec.tier_label, dec.effective_dist)]
+        basis: list[str] = []
+        if has_ann:
+            basis.append("test_annotation_link")
+        if is_impacted_mirror:
+            basis.append("mirrors_impacted_prod")
+        if same_pkg:
+            basis.append("same_package_as_impacted_prod")
+        if not basis:
+            basis.append("case_insensitive_class_name" if tie_group_size >= 2 else "not_tied")
+
         expl = explain_ranking_decision(
             test_name=dec.test_name,
-            rank=len(recommendations) + 1,
+            rank=rank_num,
             tier_label=dec.tier_label,
             relevance_score=cand.static_relevance,
             provenance=prov,
@@ -463,9 +530,11 @@ def plan_change_impact(
             reliability=None,
             missing_inputs=missing_test_inputs,
         )
+        expl.signal_breakdown["tie_group_size"] = tie_group_size
+        expl.signal_breakdown["tie_break_basis"] = basis
         recommendations.append(
             TestRecommendation(
-                rank=len(recommendations) + 1,
+                rank=rank_num,
                 test_name=dec.test_name,
                 file_path=analysis.class_to_file.get(dec.test_name, "<unknown>"),
                 tier_label=dec.tier_label,
@@ -489,6 +558,12 @@ def plan_change_impact(
             f"within max_hops={max_hops} or by naming convention."
         )
     else:
+        if has_static_tie:
+            mapping_notes.append(
+                "Tests tied on static tier and hop distance are ordered deterministically "
+                "(direct test_annotation link, impacted-class mirror, same package, case-insensitive class name); "
+                "this ordering is NOT a measured probability of catching bugs."
+            )
         if any(r.provenance == "mirror_fallback" for r in recommendations):
             mapping_notes.append(
                 "Some recommendations rely on naming-convention mirror fallback because no static edge was found."

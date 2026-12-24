@@ -343,3 +343,95 @@ def test_cli_markdown_json_and_exit_codes(tmp_path: Path, capsys: pytest.Capture
     assert rc_err == 1
     assert "Error:" in err_txt
 
+
+def test_static_tie_breaking_priority_precedence_stability_and_disclosure(tmp_path: Path) -> None:
+    repo = tmp_path / "tie_app"
+    files = {
+        "src/main/java/org/app/owner/Owner.java": (
+            "package org.app.owner;\npublic class Owner { public void ping() {} }\n"
+        ),
+        "src/main/java/org/app/owner/OwnerController.java": (
+            "package org.app.owner;\n"
+            "public class OwnerController { public Owner show(Owner o) { return o; } }\n"
+        ),
+        # 1. Annotation-linked test (mirrors OwnerController via @WebMvcTest) -> MUST outrank target mirror `OwnerTests`!
+        "src/test/java/org/app/owner/OwnerControllerTests.java": (
+            "package org.app.owner;\n"
+            "import org.junit.jupiter.api.Test;\n"
+            "import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;\n"
+            "@WebMvcTest(OwnerController.class)\n"
+            "public class OwnerControllerTests { @Test void ok() { Owner o = new Owner(); } }\n"
+        ),
+        # 2. Target mirror (no annotation) -> ranks behind annotation-linked test
+        "src/test/java/org/app/owner/OwnerTests.java": (
+            "package org.app.owner;\nimport org.junit.jupiter.api.Test;\n"
+            "public class OwnerTests { @Test void ok() { Owner o = new Owner(); } }\n"
+        ),
+        # 3. Same package, no mirror, no annotation
+        "src/test/java/org/app/owner/ZebraSamePkgTests.java": (
+            "package org.app.owner;\nimport org.junit.jupiter.api.Test;\n"
+            "public class ZebraSamePkgTests { @Test void ok() { Owner o = new Owner(); } }\n"
+        ),
+        # 4. Different package, no mirror, uppercase root name that used to beat lowercase `owner.*` in ASCII
+        "src/test/java/org/app/AppAlphaTests.java": (
+            "package org.app;\nimport org.junit.jupiter.api.Test;\n"
+            "import org.app.owner.Owner;\n"
+            "public class AppAlphaTests { @Test void ok() { Owner o = new Owner(); } }\n"
+        ),
+        # 5. Case-insensitive fallback peer in another package (`BetaOtherTests` > `AppAlphaTests`)
+        "src/test/java/org/app/other/BetaOtherTests.java": (
+            "package org.app.other;\nimport org.junit.jupiter.api.Test;\n"
+            "import org.app.owner.Owner;\n"
+            "public class BetaOtherTests { @Test void ok() { Owner o = new Owner(); } }\n"
+        ),
+        # 6. Hop-2 test referencing OwnerController (must NEVER overtake hop-1 tests!)
+        "src/test/java/org/app/owner/Hop2ControllerUserTests.java": (
+            "package org.app.owner;\nimport org.junit.jupiter.api.Test;\n"
+            "import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;\n"
+            "@WebMvcTest(OwnerController.class)\n"
+            "public class Hop2ControllerUserTests { @Test void ok() { OwnerController c = null; } }\n"
+        ),
+    }
+    for rel, content in files.items():
+        p = repo / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(content, encoding="utf-8")
+
+    analysis = analyze_repository(repo)
+    plan1 = plan_change_impact(
+        analysis,
+        "Modify Owner",
+        target_classes=("org.app.owner.Owner",),
+        max_hops=2,
+    )
+    plan2 = plan_change_impact(
+        analysis,
+        "Modify Owner",
+        target_classes=("org.app.owner.Owner",),
+        max_hops=2,
+    )
+    names1 = [r.test_name for r in plan1.recommended_tests]
+    names2 = [r.test_name for r in plan2.recommended_tests]
+    assert names1 == names2  # deterministic across repeated runs
+    assert names1 == [
+        "org.app.owner.OwnerControllerTests",      # hop 1, rule 1: test_annotation (+ mirror + same pkg)
+        "org.app.owner.OwnerTests",                # hop 1, rule 2: mirrors impacted prod (+ same pkg)
+        "org.app.owner.ZebraSamePkgTests",         # hop 1, rule 3: same package
+        "org.app.AppAlphaTests",                   # hop 1, rule 4: case-insensitive name ('a' < 'b')
+        "org.app.other.BetaOtherTests",            # hop 1, rule 4: case-insensitive name
+        "org.app.owner.Hop2ControllerUserTests",   # hop 2 stays strictly below ALL hop-1 tests!
+    ]
+
+    # Tie metadata, no artificial confidence, and non-probability disclosure note
+    first = plan1.recommended_tests[0]
+    assert first.explanation.confidence is None
+    assert first.explanation.signal_breakdown["tie_group_size"] == 5
+    assert "test_annotation_link" in first.explanation.signal_breakdown["tie_break_basis"]
+    assert plan1.recommended_tests[5].distance == 2
+    assert plan1.recommended_tests[5].explanation.signal_breakdown["tie_group_size"] == 1
+    assert any(
+        "NOT a measured probability of catching bugs" in note
+        for note in plan1.test_mapping_notes
+    )
+
+

@@ -179,17 +179,44 @@ def _extract_primary_type_name(
     return None
 
 
+def _extract_generic_arg_types_from_node(
+    source: bytes,
+    root_node: tree_sitter.Node | None,
+) -> tuple[str, ...]:
+    """Extract non-primitive type names appearing strictly inside `type_arguments` nodes."""
+    if root_node is None:
+        return ()
+    found: list[str] = []
+    seen: set[str] = set()
+    stack: list[tuple[tree_sitter.Node, bool]] = [(root_node, False)]
+    while stack:
+        cur, in_args = stack.pop()
+        next_in_args = in_args or (cur.type == "type_arguments")
+        if in_args and cur.type in ("type_identifier", "scoped_type_identifier"):
+            raw_t = _node_text(source, cur).split("<", 1)[0].strip()
+            if raw_t and raw_t not in _PRIMITIVE_TYPES and raw_t not in seen:
+                seen.add(raw_t)
+                found.append(raw_t)
+            if cur.type == "scoped_type_identifier":
+                continue
+        for child in reversed(cur.children):
+            stack.append((child, next_in_args))
+    return tuple(found)
+
+
 def _extract_field_info(
     source: bytes,
     body_node: tree_sitter.Node | None,
-) -> tuple[tuple[str, ...], tuple[tuple[str, str], ...]]:
-    """Extract non-primitive field type tokens and `(field_name, primary_type)` bindings."""
+) -> tuple[tuple[str, ...], tuple[tuple[str, str], ...], tuple[str, ...]]:
+    """Extract field type tokens, `(field_name, primary_type)` bindings, and generic args."""
     if body_node is None:
-        return (), ()
+        return (), (), ()
     types: list[str] = []
     seen_types: set[str] = set()
     bindings: list[tuple[str, str]] = []
     seen_names: set[str] = set()
+    generic_args: list[str] = []
+    seen_generics: set[str] = set()
     for member in body_node.children:
         if member.type != "field_declaration":
             continue
@@ -198,6 +225,10 @@ def _extract_field_info(
             if tname not in seen_types:
                 seen_types.add(tname)
                 types.append(tname)
+        for gname in _extract_generic_arg_types_from_node(source, type_node):
+            if gname not in seen_generics:
+                seen_generics.add(gname)
+                generic_args.append(gname)
         primary_type = _extract_primary_type_name(source, type_node)
         if primary_type is None:
             continue
@@ -208,7 +239,7 @@ def _extract_field_info(
                 if fname and fname not in seen_names:
                     seen_names.add(fname)
                     bindings.append((fname, primary_type))
-    return tuple(types), tuple(bindings)
+    return tuple(types), tuple(bindings), tuple(generic_args)
 
 
 def _format_call_target(obj_text: str, call_name: str) -> str:
@@ -228,16 +259,18 @@ def _format_call_target(obj_text: str, call_name: str) -> str:
 def _analyze_method_body(
     source: bytes,
     body_node: tree_sitter.Node | None,
-) -> tuple[int, tuple[str, ...], tuple[str, ...]]:
-    """Compute cyclomatic complexity proxy, called method names, and referenced types."""
+) -> tuple[int, tuple[str, ...], tuple[str, ...], tuple[str, ...]]:
+    """Compute cyclomatic complexity proxy, calls, genuine `new` instantiations, and generic args."""
     if body_node is None:
-        return 1, (), ()
+        return 1, (), (), ()
 
     complexity = 1
     calls: list[str] = []
     seen_calls: set[str] = set()
-    ref_types: list[str] = []
-    seen_types: set[str] = set()
+    instantiated_types: list[str] = []
+    seen_instantiated: set[str] = set()
+    generic_args: list[str] = []
+    seen_generics: set[str] = set()
 
     stack = [body_node]
     while stack:
@@ -266,14 +299,116 @@ def _analyze_method_body(
                     calls.append(call_name)
         elif ntype == "object_creation_expression":
             type_node = node.child_by_field_name("type")
-            tname = _node_text(source, type_node).split("<", 1)[0]
-            if tname and tname not in seen_types:
-                seen_types.add(tname)
-                ref_types.append(tname)
+            tname = _node_text(source, type_node).split("<", 1)[0].strip()
+            if tname and tname not in seen_instantiated:
+                seen_instantiated.add(tname)
+                instantiated_types.append(tname)
+        elif ntype == "type_arguments":
+            for gname in _extract_generic_arg_types_from_node(source, node):
+                if gname not in seen_generics:
+                    seen_generics.add(gname)
+                    generic_args.append(gname)
 
         stack.extend(reversed(node.children))
 
-    return complexity, tuple(calls), tuple(ref_types)
+    return complexity, tuple(calls), tuple(instantiated_types), tuple(generic_args)
+
+
+def _collect_annotation_literals(
+    source: bytes,
+    ann_node: tree_sitter.Node,
+    root_ann_name: str,
+    prefix: str,
+    out: list[tuple[str, str, str]],
+) -> None:
+    """Recursively record `(root_ann_name, attr_path, type_name)` for `Foo.class` literals."""
+    arg_list = ann_node.child_by_field_name("arguments")
+    if arg_list is None:
+        return
+
+    def _visit_value(val_node: tree_sitter.Node, attr_path: str) -> None:
+        ntype = val_node.type
+        if ntype == "class_literal":
+            type_node = None
+            for ch in val_node.children:
+                if ch.is_named and ch.type in ("type_identifier", "scoped_type_identifier", "generic_type"):
+                    type_node = ch
+                    break
+            tname = _node_text(source, type_node).split("<", 1)[0].strip() if type_node is not None else ""
+            if tname and tname not in _PRIMITIVE_TYPES:
+                out.append((root_ann_name, attr_path, tname))
+        elif ntype == "element_value_array_initializer":
+            for ch in val_node.children:
+                if ch.is_named:
+                    _visit_value(ch, attr_path)
+        elif ntype in ("annotation", "marker_annotation"):
+            nested_name = _node_text(source, val_node.child_by_field_name("name")).strip()
+            nested_prefix = f"{attr_path}.{nested_name}" if attr_path else nested_name
+            _collect_annotation_literals(source, val_node, root_ann_name, nested_prefix, out)
+
+    for child in arg_list.children:
+        if not child.is_named:
+            continue
+        if child.type == "element_value_pair":
+            key = _node_text(source, child.child_by_field_name("key")).strip()
+            val = child.child_by_field_name("value")
+            if val is not None:
+                sub_path = f"{prefix}.{key}" if prefix else key
+                _visit_value(val, sub_path)
+        else:
+            _visit_value(child, prefix)
+
+
+def _extract_class_annotations_and_literals(
+    source: bytes,
+    class_node: tree_sitter.Node,
+) -> tuple[tuple[str, ...], tuple[tuple[str, str, str], ...]]:
+    """Extract framework-agnostic class annotations and compile-time class-literal references."""
+    annotations: list[str] = []
+    literals: list[tuple[str, str, str]] = []
+    seen_lits: set[tuple[str, str, str]] = set()
+    for child in class_node.children:
+        if child.type != "modifiers":
+            continue
+        for mod in child.children:
+            if mod.type in ("marker_annotation", "annotation"):
+                ann_name = _node_text(source, mod.child_by_field_name("name")).strip()
+                if ann_name:
+                    annotations.append(ann_name)
+                    raw_lits: list[tuple[str, str, str]] = []
+                    _collect_annotation_literals(source, mod, ann_name, "", raw_lits)
+                    for item in raw_lits:
+                        if item not in seen_lits:
+                            seen_lits.add(item)
+                            literals.append(item)
+    return tuple(annotations), tuple(literals)
+
+
+def _extract_extended_interfaces(
+    source: bytes,
+    class_node: tree_sitter.Node,
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Extract parent interface names and generic type args from `extends_interfaces`."""
+    extended: list[str] = []
+    seen_ext: set[str] = set()
+    generic_args: list[str] = []
+    seen_gen: set[str] = set()
+    for child in class_node.children:
+        if child.type != "extends_interfaces":
+            continue
+        for sub in child.children:
+            if sub.type == "type_list":
+                for tchild in sub.children:
+                    if tchild.is_named:
+                        base_name = _node_text(source, tchild).split("<", 1)[0].strip()
+                        if base_name and base_name not in seen_ext:
+                            seen_ext.add(base_name)
+                            extended.append(base_name)
+        for gname in _extract_generic_arg_types_from_node(source, child):
+            if gname not in seen_gen:
+                seen_gen.add(gname)
+                generic_args.append(gname)
+    return tuple(extended), tuple(generic_args)
 
 
 def _extract_superclass_and_interfaces(
@@ -302,6 +437,19 @@ def _extract_superclass_and_interfaces(
     return superclass, tuple(interfaces)
 
 
+def _classify_source_root(file_path: str) -> str:
+    """Classify normalized Java file path into `'test'`, `'main'`, or `'unknown'` source root."""
+    parts = [p.lower() for p in file_path.replace("\\", "/").split("/") if p]
+    for i in range(len(parts) - 1):
+        if parts[i] == "src":
+            nxt = parts[i + 1]
+            if nxt in ("test", "integrationtest", "integration-test"):
+                return "test"
+            if nxt == "main":
+                return "main"
+    return "unknown"
+
+
 class JavaAstParser:
     """Thread-safe wrapper around tree-sitter-java for extracting Java file metadata."""
 
@@ -319,6 +467,7 @@ class JavaAstParser:
         imports: list[str] = []
         classes: list[JavaClass] = []
 
+        source_root = _classify_source_root(file_path)
         for child in root.children:
             if child.type == "package_declaration":
                 for sub in child.children:
@@ -334,7 +483,9 @@ class JavaAstParser:
                 if text:
                     imports.append(text)
             elif child.type in _TYPE_DECLARATION_KINDS:
-                self._collect_type_declarations(raw, child, package, [], classes)
+                self._collect_type_declarations(
+                    raw, child, package, [], classes, source_root=source_root
+                )
 
         return JavaFileInfo(
             file_path=file_path.replace("\\", "/"),
@@ -351,6 +502,7 @@ class JavaAstParser:
         package: str,
         outer_names: list[str],
         out_classes: list[JavaClass],
+        source_root: str = "unknown",
     ) -> None:
         """Recursively collect top-level and nested classes/interfaces/enums/records."""
         kind = _TYPE_DECLARATION_KINDS[node.type]
@@ -360,10 +512,23 @@ class JavaAstParser:
         dotted_class = ".".join(class_chain)
         qualified_class = f"{package}.{dotted_class}" if package else dotted_class
         superclass, interfaces = _extract_superclass_and_interfaces(raw, node)
+        extended_interfaces, ext_generic_args = _extract_extended_interfaces(raw, node)
+        cls_annotations, cls_ann_literals = _extract_class_annotations_and_literals(raw, node)
 
         body = node.child_by_field_name("body")
         methods: list[JavaMethod] = []
-        field_types, field_type_map = _extract_field_info(raw, body)
+        field_types, field_type_map, field_generic_args = _extract_field_info(raw, body)
+        cls_generic_args: list[str] = list(field_generic_args)
+        seen_cls_generics = set(cls_generic_args)
+        for gname in ext_generic_args:
+            if gname not in seen_cls_generics:
+                seen_cls_generics.add(gname)
+                cls_generic_args.append(gname)
+        for header_node in (node.child_by_field_name("superclass"), node.child_by_field_name("interfaces")):
+            for gname in _extract_generic_arg_types_from_node(raw, header_node):
+                if gname not in seen_cls_generics:
+                    seen_cls_generics.add(gname)
+                    cls_generic_args.append(gname)
 
         if body is not None:
             for member in body.children:
@@ -384,12 +549,14 @@ class JavaAstParser:
                     param_types, ret_type, thrown_types, sig = _extract_method_signature_info(
                         raw, member, method_name
                     )
-                    complexity, calls, body_ref_types = _analyze_method_body(
+                    complexity, calls, body_inst_types, body_generic_args = _analyze_method_body(
                         raw, member.child_by_field_name("body")
                     )
-                    # Collect non-primitive types from signature alongside body `new` instantiations
-                    combined_refs: list[str] = list(body_ref_types)
+                    # Keep `referenced_types` combining body `new` + signature types for backwards compatibility
+                    combined_refs: list[str] = list(body_inst_types)
                     seen_refs = set(combined_refs)
+                    method_generics: list[str] = list(body_generic_args)
+                    seen_m_generics = set(method_generics)
                     params_node = member.child_by_field_name("parameters")
                     for extra_node in (params_node, member.child_by_field_name("type")):
                         if extra_node is None:
@@ -398,6 +565,10 @@ class JavaAstParser:
                             if tname not in seen_refs:
                                 seen_refs.add(tname)
                                 combined_refs.append(tname)
+                        for gname in _extract_generic_arg_types_from_node(raw, extra_node):
+                            if gname not in seen_m_generics:
+                                seen_m_generics.add(gname)
+                                method_generics.append(gname)
                     for tname in thrown_types:
                         if tname not in seen_refs:
                             seen_refs.add(tname)
@@ -417,6 +588,8 @@ class JavaAstParser:
                             cyclomatic_complexity=complexity,
                             calls=calls,
                             referenced_types=tuple(combined_refs),
+                            instantiated_types=body_inst_types,
+                            generic_arg_types=tuple(method_generics),
                             parameter_types=param_types,
                             return_type=ret_type,
                             thrown_types=thrown_types,
@@ -425,13 +598,23 @@ class JavaAstParser:
                         )
                     )
                 elif member.type in _TYPE_DECLARATION_KINDS:
-                    self._collect_type_declarations(raw, member, package, class_chain, out_classes)
+                    self._collect_type_declarations(
+                        raw, member, package, class_chain, out_classes, source_root=source_root
+                    )
 
-        is_test_class = (
-            any(m.is_test for m in methods)
-            or (superclass is not None and superclass.endswith("TestCase"))
-            or simple_name.endswith(("Test", "Tests", "TestCase", "IT"))
+        has_test_evidence = any(m.is_test for m in methods) or (
+            superclass is not None and superclass.endswith("TestCase")
         )
+        if source_root == "test":
+            is_test_class = True
+        elif source_root == "main":
+            # Do not mark production classes under `src/main/` as tests merely by name suffix.
+            is_test_class = has_test_evidence
+        else:
+            # Explicit fallback when source-root layout is unknown/non-standard.
+            is_test_class = has_test_evidence or simple_name.endswith(
+                ("Test", "Tests", "TestCase", "IT")
+            )
         out_classes.append(
             JavaClass(
                 name=dotted_class,
@@ -442,10 +625,14 @@ class JavaAstParser:
                 end_line=node.end_point.row + 1,
                 superclass=superclass,
                 interfaces=interfaces,
+                extended_interfaces=extended_interfaces,
                 is_test_class=is_test_class,
                 methods=tuple(methods),
                 field_types=field_types,
                 field_type_map=field_type_map,
+                generic_arg_types=tuple(cls_generic_args),
+                annotations=cls_annotations,
+                annotation_class_literals=cls_ann_literals,
             )
         )
 
