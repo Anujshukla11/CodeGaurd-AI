@@ -164,11 +164,15 @@ def match_planned_change(
                 reasons.append(f"Exact class name match (case-insensitive): `{simple}`")
 
             # 3. Exact method name match (also catches `AuthService.verify` / `verify()`)
+            # Skip constructors for bare name matches so naming the class itself does not falsely match its constructor.
             for meth in cls.methods:
                 mlow = meth.name.lower()
                 full_m = f"{simple}.{meth.name}".lower()
                 if full_m in raw_lower or (
-                    len(meth.name) >= 3 and mlow in raw_lower and mlow not in _STOP_WORDS
+                    not meth.is_constructor
+                    and len(meth.name) >= 3
+                    and mlow in raw_lower
+                    and mlow not in _STOP_WORDS
                 ):
                     matched_methods.append(meth.signature_key)
                     if full_m in raw_lower:

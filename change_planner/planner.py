@@ -425,11 +425,20 @@ def plan_change_impact(
             unreached_count += 1
             continue
         node_all = impact_all.impacted_nodes.get(dec.test_name)
+        node_syn = impact_syntax.impacted_nodes.get(dec.test_name)
         cand = cand_by_name[dec.test_name]
+        evidence_node = node_all
         if dec.tier_label in ("direct_syntax_or_self", "syntax_impact"):
             prov = "syntax_direct"
-            if node_all is not None and len(node_all.path) >= 2:
-                reason = _format_path_reason(node_all.path, node_all.path_edge_types, "syntax_direct")
+            # Always trace syntax_direct recommendations on the syntax-only graph
+            # so an inferred shortcut path is never mislabeled as a direct syntax edge.
+            evidence_node = node_syn if node_syn is not None else node_all
+            if evidence_node is not None and len(evidence_node.path) >= 2:
+                reason = _format_path_reason(
+                    evidence_node.path,
+                    evidence_node.path_edge_types,
+                    "syntax_direct",
+                )
             elif cand.direct_method_syntax_hit:
                 reason = "Direct syntax_direct call to a matched target method."
             else:
@@ -461,8 +470,8 @@ def plan_change_impact(
                 file_path=analysis.class_to_file.get(dec.test_name, "<unknown>"),
                 tier_label=dec.tier_label,
                 provenance=prov,
-                distance=(node_all.distance if node_all is not None else None),
-                dependency_path=(node_all.path if node_all is not None else ()),
+                distance=(evidence_node.distance if evidence_node is not None else None),
+                dependency_path=(evidence_node.path if evidence_node is not None else ()),
                 reason=reason,
                 missing_inputs=missing_test_inputs,
                 explanation=expl,

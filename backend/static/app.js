@@ -18,6 +18,18 @@
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
 
+  // Safe inline formatter: escapes ALL HTML first, then wraps `backticked` symbols in <code>.
+  const formatBackticks = (text) =>
+    esc(text).replace(/`([^`]+)`/g, "<code>$1</code>");
+
+  // Allow clean wrapping after `/` or `.` without breaking mid-identifier.
+  const escPath = (value) =>
+    esc(value).replace(/\//g, "/<wbr>").replace(/\./g, ".<wbr>");
+
+  // Allow long evidence tokens like `[calls/field_type/instantiates]` to wrap cleanly.
+  const escReason = (value) =>
+    esc(value).replace(/\//g, "/<wbr>");
+
   function setStatus(id, kind, msg) {
     const box = el(id);
     if (!msg) {
@@ -190,6 +202,10 @@
       state.plan = data;
       if (data.analysis_status === "complete") {
         setStatus("plan-status", "ok", "Impact analysis complete.");
+        if (data.direct_targets && data.direct_targets.length) {
+          state.selectedNodeId = data.direct_targets[0].qualified_name;
+          inspectNode(state.selectedNodeId);
+        }
         renderResults(data);
       } else {
         setStatus("plan-status", "", "");
@@ -210,8 +226,9 @@
 
   function renderClarification(data) {
     show("step-clarify", true);
-    el("clarify-message").textContent =
-      data.clarification_message || "Please pick the target class you plan to modify.";
+    el("clarify-message").innerHTML = formatBackticks(
+      data.clarification_message || "Please pick the target class you plan to modify."
+    );
     const list = el("clarify-candidates");
     const cands = (data.match_result && data.match_result.candidates) || [];
     if (!cands.length) {
@@ -241,7 +258,12 @@
     show("step-results", true);
     const pr = plan.propagation_risk ? Number(plan.propagation_risk.score).toFixed(2) : "n/a";
     const pkgs = (plan.affected_packages || []).map((p) => p || "<default>").join(", ") || "none";
+    const overrideBadge =
+      plan.target_source === "explicit_override"
+        ? `<span class="pill pill-target">Manual Target Selected</span>`
+        : `<span class="pill pill-ok">Matched Automatically</span>`;
     el("results-summary-bar").innerHTML = `
+      ${overrideBadge}
       <span><strong>Targets:</strong> ${esc((plan.direct_targets || []).length)}</span>
       <span><strong>Direct syntax:</strong> ${esc((plan.syntax_direct_impacts || []).length)}</span>
       <span><strong>Inferred:</strong> ${esc((plan.inferred_heuristic_impacts || []).length)}</span>
@@ -284,7 +306,7 @@
         ? `<div class="table-wrap"><table><thead><tr><th>Class</th><th>File</th><th>Related Target</th><th>Commits</th><th>Jaccard</th><th>Note</th></tr></thead><tbody>` +
           cc
             .map(
-              (c) => `<tr><td><code>${esc(c.qualified_name)}</code></td><td><code>${esc(c.file_path)}</code></td><td><code>${esc(c.related_changed_class)}</code></td><td>${esc(c.co_change_count)}</td><td>${Number(c.jaccard).toFixed(2)}</td><td>${esc(c.note)}</td></tr>`
+              (c) => `<tr><td><code>${escPath(c.qualified_name)}</code></td><td><code>${escPath(c.file_path)}</code></td><td><code>${escPath(c.related_changed_class)}</code></td><td>${esc(c.co_change_count)}</td><td>${Number(c.jaccard).toFixed(2)}</td><td>${esc(c.note)}</td></tr>`
             )
             .join("") +
           `</tbody></table></div>`
@@ -302,7 +324,7 @@
                 : t.provenance === "inferred_heuristic"
                 ? "pill-inferred"
                 : "pill-warn";
-            return `<tr><td>${esc(t.rank)}</td><td><code>${esc(t.test_name)}</code></td><td><code>${esc(t.file_path)}</code></td><td><code>${esc(t.tier_label)}</code></td><td><span class="pill ${pill}">${esc(t.provenance)}</span></td><td>${esc(t.reason)}</td></tr>`;
+            return `<tr><td>${esc(t.rank)}</td><td><code>${escPath(t.test_name)}</code></td><td><code>${escPath(t.file_path)}</code></td><td><code>${esc(t.tier_label)}</code></td><td><span class="pill ${pill}">${esc(t.provenance)}</span></td><td class="reason-cell">${escReason(t.reason)}</td></tr>`;
           })
           .join("") +
         `</tbody></table></div>`
@@ -319,7 +341,7 @@
       `<div class="table-wrap"><table><thead><tr><th>Class</th><th>File</th><th>Hop</th><th>Tier</th><th>Traceable Evidence Path</th></tr></thead><tbody>` +
       items
         .map(
-          (i) => `<tr><td><code>${esc(i.qualified_name)}</code></td><td><code>${esc(i.file_path)}</code></td><td>${esc(i.distance)}</td><td><code>${esc(i.impact_tier)}</code></td><td>${esc(i.reason)}</td></tr>`
+          (i) => `<tr><td><code>${escPath(i.qualified_name)}</code></td><td><code>${escPath(i.file_path)}</code></td><td>${esc(i.distance)}</td><td><code>${esc(i.impact_tier)}</code></td><td class="reason-cell">${escReason(i.reason)}</td></tr>`
         )
         .join("") +
       `</tbody></table></div>`
@@ -385,32 +407,79 @@
     const maxDisplay = 40;
     const allNodes = g.nodes.filter((n) => showTests || !n.is_test).slice(0, maxDisplay);
     const nodeIds = new Set(allNodes.map((n) => n.id));
+    const hasPlan = !!(state.plan && state.plan.analysis_status === "complete");
 
-    // Deterministic column placement by role/test status
-    const buckets = { target: [], syntax: [], inferred: [], neutral: [], test: [] };
-    allNodes.forEach((n) => {
-      const r = nodeRole(n.id, n);
-      if (r === "target") buckets.target.push(n);
-      else if (r === "syntax") buckets.syntax.push(n);
-      else if (r === "inferred") buckets.inferred.push(n);
-      else if (r === "test" || r === "test-rec") buckets.test.push(n);
-      else buckets.neutral.push(n);
-    });
+    // Deterministic column placement:
+    // - After plan: group by impact role (target -> syntax -> inferred -> neutral -> test)
+    // - Initial view (pre-plan): group production classes by package so edges spread horizontally
+    let columns = [];
+    if (hasPlan) {
+      const buckets = { target: [], syntax: [], inferred: [], neutral: [], test: [] };
+      allNodes.forEach((n) => {
+        const r = nodeRole(n.id, n);
+        if (r === "target") buckets.target.push(n);
+        else if (r === "syntax") buckets.syntax.push(n);
+        else if (r === "inferred") buckets.inferred.push(n);
+        else if (r === "test" || r === "test-rec") buckets.test.push(n);
+        else buckets.neutral.push(n);
+      });
+      columns = [buckets.target, buckets.syntax, buckets.inferred, buckets.neutral, buckets.test].filter(
+        (b) => b.length > 0
+      );
+    } else {
+      const byPkg = new Map();
+      const tests = [];
+      allNodes.forEach((n) => {
+        if (n.is_test) {
+          tests.push(n);
+        } else {
+          const pkg = n.package || "<default>";
+          if (!byPkg.has(pkg)) byPkg.set(pkg, []);
+          byPkg.get(pkg).push(n);
+        }
+      });
+      columns = [...byPkg.keys()].sort().map((k) => byPkg.get(k));
+      if (tests.length) columns.push(tests);
+    }
 
-    const columns = [buckets.target, buckets.syntax, buckets.inferred, buckets.neutral, buckets.test].filter(
-      (b) => b.length > 0
-    );
-    const width = 820;
-    const height = Math.max(360, Math.max(...columns.map((c) => c.length), 1) * 58 + 60);
+    const width = Math.max(820, columns.length * 195);
+    const maxColLen = Math.max(...columns.map((c) => c.length), 1);
+    const height = Math.max(360, maxColLen * 72 + 70);
     svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
     svg.style.height = `${Math.min(height, 560)}px`;
+
+    // Lightweight neighbor-barycenter sort inside each column to reduce edge crossings
+    const colOf = {};
+    columns.forEach((col, ci) => col.forEach((n) => { colOf[n.id] = ci; }));
+    const initialY = {};
+    columns.forEach((col) => {
+      col.forEach((n, ri) => { initialY[n.id] = (ri + 0.5) / col.length; });
+    });
+    const adj = {};
+    allNodes.forEach((n) => { adj[n.id] = []; });
+    g.edges.forEach((e) => {
+      if (nodeIds.has(e.source) && nodeIds.has(e.target) && colOf[e.source] !== colOf[e.target]) {
+        adj[e.source].push(e.target);
+        adj[e.target].push(e.source);
+      }
+    });
+    columns.forEach((col) => {
+      col.sort((a, b) => {
+        const score = (n) => {
+          const nbrs = adj[n.id];
+          if (!nbrs.length) return initialY[n.id];
+          return nbrs.reduce((s, id) => s + initialY[id], 0) / nbrs.length;
+        };
+        return score(a) - score(b) || a.label.localeCompare(b.label);
+      });
+    });
 
     const pos = {};
     columns.forEach((col, ci) => {
       const x = ((ci + 0.5) * width) / columns.length;
       col.forEach((n, ri) => {
-        const y = ((ri + 0.5) * (height - 40)) / col.length + 20;
-        pos[n.id] = { x, y, node: n, role: nodeRole(n.id, n) };
+        const y = ((ri + 0.5) * (height - 46)) / col.length + 23;
+        pos[n.id] = { x, y, node: n, role: nodeRole(n.id, n), col: ci };
       });
     });
 
@@ -424,11 +493,31 @@
     };
 
     const parts = [
-      `<defs><marker id="arrow" markerWidth="8" markerHeight="6" refX="26" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#64748b"/></marker></defs>`,
+      `<defs><marker id="arrow" markerWidth="7" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#64748b"/></marker></defs>`,
     ];
 
-    // Structural & inferred edges
-    g.edges.forEach((e) => {
+    const curvePath = (a, b, idx) => {
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const spread = ((idx % 3) - 1) * 18;
+      if (Math.abs(a.col - b.col) === 0) {
+        // Same-column edge bows gently to the right to avoid cutting through sibling nodes
+        const cx = a.x + 92 + Math.abs(dy) * 0.14;
+        const cy = (a.y + b.y) / 2;
+        return `M${a.x + 62},${a.y} Q${cx},${cy} ${b.x + 62},${b.y}`;
+      }
+      const goRight = dx >= 0;
+      const x1 = goRight ? a.x + 62 : a.x - 62;
+      const x2 = goRight ? b.x - 62 : b.x + 62;
+      const mx = (x1 + x2) / 2;
+      // Arc multi-column jumps gently above/below intermediate columns
+      const hopArc = Math.abs(a.col - b.col) > 1 ? -46 - Math.abs(spread) : spread;
+      const my = (a.y + b.y) / 2 + hopArc;
+      return `M${x1},${a.y} Q${mx},${my} ${x2},${b.y}`;
+    };
+
+    // Structural & inferred edges (drawn beneath nodes)
+    g.edges.forEach((e, idx) => {
       if (!nodeIds.has(e.source) || !nodeIds.has(e.target)) return;
       if (e.provenance === "inferred_heuristic" && !showInferred) return;
       const a = pos[e.source];
@@ -436,18 +525,18 @@
       const stroke = e.provenance === "inferred_heuristic" ? "#d97706" : "#64748b";
       const dash = e.provenance === "inferred_heuristic" ? `stroke-dasharray="5,4"` : "";
       parts.push(
-        `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${stroke}" stroke-width="1.5" ${dash} marker-end="url(#arrow)" opacity="0.75"/>`
+        `<path d="${curvePath(a, b, idx)}" fill="none" stroke="${stroke}" stroke-width="1.5" ${dash} marker-end="url(#arrow)" opacity="0.78"/>`
       );
     });
 
     // Historical co-change edges (dashed violet, no arrow)
     if (showCoChange) {
-      (g.co_change_edges || []).forEach((e) => {
+      (g.co_change_edges || []).forEach((e, idx) => {
         if (!nodeIds.has(e.source) || !nodeIds.has(e.target)) return;
         const a = pos[e.source];
         const b = pos[e.target];
         parts.push(
-          `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#7c3aed" stroke-width="1.6" stroke-dasharray="3,4" opacity="0.8"/>`
+          `<path d="${curvePath(a, b, idx + 1)}" fill="none" stroke="#7c3aed" stroke-width="1.6" stroke-dasharray="3,4" opacity="0.82"/>`
         );
       });
     }
@@ -493,8 +582,8 @@
 
     el("node-inspector").innerHTML = `
       <h3><code>${esc(node.label)}</code></h3>
-      <div><strong>Qualified:</strong> <code>${esc(node.id)}</code></div>
-      <div><strong>File:</strong> <code>${esc(node.file_path)}</code></div>
+      <div><strong>Qualified:</strong> <code>${escPath(node.id)}</code></div>
+      <div><strong>File:</strong> <code>${escPath(node.file_path)}</code></div>
       <div><strong>Role:</strong> ${node.is_test ? "Test class" : "Production class"}</div>
       <div><strong>Coupling:</strong> Ca=${esc(node.ca)}, Ce=${esc(node.ce)}, Methods=${esc(node.methods_count)}</div>
       <div style="margin-top:8px"><strong>Dependents (${incoming.length}):</strong>
